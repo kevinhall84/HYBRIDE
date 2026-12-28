@@ -1,0 +1,203 @@
+'use strict';
+(() => {
+const C=window.HybridCore,F=window.HybridFit,KEY='hybride-journal-v1',DRAFT='hybride-draft-v1';
+const main=document.querySelector('#main'),dialog=document.querySelector('#dialog'),toastEl=document.querySelector('#toast');
+let today=C.isoDate(),state,tab='home',draft=null,runEdit=null,fitPending=[],toastTimer,storageBlocked=false,offlineReady=false;
+const fmt=(n,d=0)=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const dateText=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+const shortDate=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+const latest=arr=>[...arr].reverse().sort((a,b)=>b.date.localeCompare(a.date));
+const copy=x=>JSON.parse(JSON.stringify(x));
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function toast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),4000);}
+function initial(){
+ try{const raw=localStorage.getItem(KEY);state=raw?C.cleanBackup(JSON.parse(raw),today):C.fresh(today);
+ if(!raw)localStorage.setItem(KEY,JSON.stringify(state));
+ const rawDraft=localStorage.getItem(DRAFT);if(rawDraft){const obj=JSON.parse(rawDraft);if(obj&&C.PLANS[obj.plan]&&obj.rows&&typeof obj.rows==='object'&&C.validDate(obj.date,today))draft=obj;}
+ }catch(err){
+  state=C.fresh(today);storageBlocked=true;setTimeout(()=>toast('Stockage local indisponible ou sauvegarde illisible. Restaure un JSON dans les réglages.'),100);
+ }
+}
+function persist(next,force=false){
+ try{
+  next=C.cleanBackup(next,today);const score=C.calculate(next,today);next.rank=score.rank.name;
+  if(storageBlocked&&!force)throw Error('Stockage bloqué : restaure une sauvegarde dans les réglages.');
+  localStorage.setItem(KEY,JSON.stringify(next));state=next;storageBlocked=false;return true;
+ }catch(e){toast(e.message||'Impossible d’enregistrer. Vérifie le stockage local.');return false;}
+}
+function persistRank(){const rank=C.calculate(state,today).rank.name;if(rank!==state.rank)persist({...state,rank});}
+function update(fn){const next=copy(state);fn(next);if(persist(next)){render();return true;}return false;}
+function saveDraft(){try{if(draft)localStorage.setItem(DRAFT,JSON.stringify(draft));else localStorage.removeItem(DRAFT);}catch{}}
+function readDraft(){
+ if(!draft||!document.querySelector('#strength-form'))return;
+ const form=document.querySelector('#strength-form');draft.date=form.elements.date.value;draft.note=form.elements.note.value;
+ for(const e of C.PLANS[draft.plan].exercises){
+  for(const [i,row] of draft.rows[e.id].entries()){
+   row.reps=form.elements[e.id+'-r'+i]?.value??'';row.load=form.elements[e.id+'-l'+i]?.value??'';
+  }
+ }saveDraft();
+}
+function navigate(next){readDraft();tab=next;render();window.scrollTo(0,0);}
+function bar(value,max,style=''){return '<div class="bar '+style+'" role="progressbar" aria-valuenow="'+Math.round(clamp(value,0,max))+'" aria-valuemax="'+max+'" aria-label="Progression"><span style="width:'+clamp(value/max*100,0,100)+'%"></span></div>';}
+function section(title,other=''){return '<div class="section-title"><h2>'+title+'</h2>'+other+'</div>'}
+function progressMetric(title,n){return '<div class="card week-card"><div class="metric-name">'+title+' <span>2/sem.</span></div><div class="num">'+n+' <small>/ 2</small></div><div class="segments" aria-label="'+Math.min(n,3)+' séances sur 3 comptabilisées">'+[1,2,3].map(i=>'<span class="'+(n>=i?(i===3?'bonus':'on'):'')+'"></span>').join('')+'</div><p class="muted" style="margin-top:7px">'+Math.min(n,3)*100+' XP · '+(n>=2?'Objectif atteint':(2-n)+' à faire')+'</p></div>';}
+function home(){
+ const score=C.calculate(state,today),w=score.current,next=score.next,quests=C.questList(w.week),done=state.quests[w.week]||[],currentWeight=latest(state.weights)[0];
+ const rankProgress=next?'<div class="rank-progress"><div><div class="progress-label"><span>XP vers le rang '+next.name+'</span><strong>'+fmt(score.xp)+' / '+fmt(next.xp)+'</strong></div>'+bar(score.xp,next.xp)+'</div><div><div class="progress-label"><span>Semaines validées</span><strong>'+score.validated+' / '+next.weeks+'</strong></div>'+bar(score.validated,next.weeks,'purple')+'</div></div>':'<p class="notice">Rang maximal acquis. Continue à construire ta régularité.</p>';
+ const paused=state.pauses.includes(w.week);
+ return `<div class="welcome"><div><p class="eyebrow">JOURNAL PERSONNEL</p><h1>Salut, Kévin.</h1></div><span class="tag">${shortDate(w.week)} – ${shortDate(C.addDays(w.week,6))}</span></div>
+ <div class="card rank-card"><div class="rank-top"><div><p class="rank-label">RANG ACQUIS</p><div class="xp-total">${fmt(score.xp)} <small>XP</small></div><p class="muted">${score.validated} semaine${score.validated===1?'':'s'} validée${score.validated===1?'':'s'}</p></div><div class="rank-orb"><span class="rank-letter">${score.rank.name}</span></div></div>${rankProgress}</div>
+ <div class="section">${section('Cette semaine','<span class="muted">Lun. → dim.</span>')}<div class="week-grid">${progressMetric('Musculation',w.muscu)}${progressMetric('Course',w.run)}</div>
+ <div class="card week-summary"><div><strong>${w.valid?'Semaine validée ✓':'2 muscu + 2 courses'}</strong><p class="muted">${w.valid?'Objectif de régularité atteint':'Bonus de validation : +100 XP'}</p></div><span class="gain">+${fmt(w.raw)} XP</span></div>
+ <div class="actions"><button class="primary" data-tab="strength">+ Musculation</button><button class="secondary" data-tab="run">+ Course</button></div></div>
+ <div class="section">${section('Quêtes de la semaine','<span class="pill">'+done.length+'/3</span>')}${quests.map(q=>`<button class="quest ${done.includes(q.id)?'completed':''}" data-action="quest" data-id="${q.id}" aria-pressed="${done.includes(q.id)}"><span class="check" aria-hidden="true">${done.includes(q.id)?'✓':''}</span><div class="quest-info"><h3>${q.name}</h3><div class="muted">${q.detail} · ${q.time}</div></div><span class="quest-xp">+30 XP</span></button>`).join('')}</div>
+ <div class="section"><div class="card pause"><div><strong>Pause cette semaine</strong><p class="muted">${paused?'Activée : aucun malus d’inactivité.':'Maladie, blessure ou vacances : pas de malus.'}</p></div><button class="switch" data-action="pause" aria-label="Pause de la semaine" aria-pressed="${paused}"></button></div><div class="card spaced"><div><h3>Objectif 65 kg</h3><span class="muted">${currentWeight?fmt(currentWeight.kg,2)+' kg · '+dateText(currentWeight.date):'Aucune pesée enregistrée'}</span></div><button class="small-btn" data-tab="weight">Suivi →</button></div></div>
+ <div class="section">${section('Semaines passées')}<div class="card">${Object.values(score.weeks).filter(x=>x.week!==w.week).sort((a,b)=>b.week.localeCompare(a.week)).slice(0,8).map(x=>`<div class="list-row"><div class="row-meta"><strong>${shortDate(x.week)} – ${shortDate(C.addDays(x.week,6))}</strong><div class="muted">${x.muscu} muscu · ${x.run} course${x.run===1?'':'s'}${x.valid?' · validée':''}${x.paused?' · pause':''}${x.penalty?' · malus −100':''}</div></div><strong class="${x.xp<0?'warning':''}">${x.xp>0?'+':''}${x.xp} XP</strong></div>`).join('')||'<p class="history-empty">Ton historique hebdomadaire apparaîtra ici.</p>'}</div></div>`;
+}
+function strength(){
+ if(draft)return workoutForm();
+ return `<p class="eyebrow">ENTRAÎNEMENT</p><h1>Musculation</h1><p class="page-sub">Deux séances corps entier, à alterner. Garde environ 2 répétitions en réserve et ajuste à ta récupération.</p><div class="plan-cards">${Object.entries(C.PLANS).map(([k,p])=>`<button class="plan" data-action="start" data-plan="${k}"><span class="letter">${k}</span><strong>${p.title}</strong><span class="muted">${p.exercises.length} exercices</span><span class="start">Démarrer →</span></button>`).join('')}</div><div class="card section"><h3>Repères d’entraînement</h3><p class="notice">Échauffement progressif 5–8 min. Repos 60–120 s entre les séries, davantage si nécessaire. Au moins un jour de récupération entre A et B si possible. Ne force pas sur une douleur.</p></div><div class="section">${section('Séances enregistrées','<span class="muted">'+state.workouts.length+'</span>')}<div class="card">${latest(state.workouts).map(w=>`<div class="list-row"><div class="row-meta"><strong>Séance ${w.plan} · ${C.PLANS[w.plan].title}</strong><div class="muted">${dateText(w.date)} · ${Object.values(w.exercises).flat().length} séries</div></div><button class="icon-btn" data-action="workout-detail" data-id="${esc(w.id)}" aria-label="Voir séance ${w.plan}">→</button></div>`).join('')||'<p class="history-empty">Aucune séance enregistrée.</p>'}</div></div>`;
+}
+function previousFor(plan,exercise,date,exclude){return latest(state.workouts.filter(w=>w.plan===plan&&w.id!==exclude&&w.date<=date&&w.exercises[exercise]?.length))[0];}
+function startWorkout(plan,existing){
+ const p=C.PLANS[plan];draft={plan,date:existing?.date||today,note:existing?.note||'',id:existing?.id||null,rows:{}};
+ for(const e of p.exercises){const old=existing?.exercises[e.id]||[];draft.rows[e.id]=Array.from({length:Math.max(e.sets,old.length)},(_,i)=>({reps:old[i]?.reps?.toString()||'',load:old[i]?.load?.toString()||''}));}
+ saveDraft();tab='strength';render();window.scrollTo(0,0);
+}
+function workoutForm(){
+ const p=C.PLANS[draft.plan];
+ return `<button class="back" data-action="cancel-workout">← Séances</button><p class="eyebrow">SÉANCE ${draft.plan}</p><h1>${p.title}</h1><p class="page-sub">${p.description}</p><p class="draft-info">Saisis les séries effectuées. Les valeurs grises sont des repères ; une charge vide vaut 0 kg. Les lignes vides sont ignorées.</p>
+ <form id="strength-form"><label class="field"><span>Date</span><input type="date" name="date" value="${esc(draft.date)}" max="${today}" min="2000-01-01" required></label>
+ ${p.exercises.map(e=>{const prev=previousFor(draft.plan,e.id,draft.date,draft.id),sets=prev?.exercises[e.id]||[];return `<div class="card exercise"><div class="exercise-head"><h3>${e.name}</h3><span class="target">${e.sets} × ${e.reps}</span></div><p class="tip">${e.tip} · Charge : ${e.load}.</p><p class="last">${prev?'Dernière fois ('+shortDate(prev.date)+') : '+sets.map(s=>s.reps+' × '+fmt(s.load,2)+' kg').join(' · '):'Dernière performance : —'}</p><div class="sets"><div class="set-row set-label"><span>#</span><span>Répétitions</span><span>Charge (kg)</span></div>${draft.rows[e.id].map((r,i)=>`<div class="set-row"><span class="idx">${i+1}</span><input aria-label="${e.name}, série ${i+1}, répétitions" name="${e.id}-r${i}" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="${sets[i]?.reps??e.defaultReps}" value="${esc(r.reps)}"><input aria-label="${e.name}, série ${i+1}, charge en kg" name="${e.id}-l${i}" type="number" inputmode="decimal" min="0" max="500" step="any" placeholder="${sets[i]?.load??0}" value="${esc(r.load)}"></div>`).join('')}</div><div class="actions" style="margin-top:10px"><button type="button" class="small-btn" data-action="add-set" data-id="${e.id}" ${draft.rows[e.id].length>=12?'disabled':''}>+ Série</button><button type="button" class="small-btn" data-action="remove-set" data-id="${e.id}" ${draft.rows[e.id].length<=1?'disabled':''}>− Série</button></div></div>`;}).join('')}
+ <label class="field"><span>Note (facultative)</span><textarea name="note" maxlength="1000" placeholder="Ressenti, technique, récupération…">${esc(draft.note)}</textarea></label><button class="primary block" type="submit">${draft.id?'Enregistrer les modifications':'Valider la séance'}</button></form>`;
+}
+function rpeSelect(value=0,name='rpe'){
+ return `<select name="${name}" aria-label="Ressenti"><option value="0" ${value===0?'selected':''}>Non renseigné</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option value="${i}" ${i===value?'selected':''}>${i}/10${i===1?' — très facile':i===5?' — modéré':i===10?' — maximal':''}</option>`).join('')}</select>`;
+}
+function run(){
+ const x=runEdit,seconds=x?.duration||0;
+ return `<p class="eyebrow">ENDURANCE</p><h1>Course à pied</h1><p class="page-sub">Enregistre une sortie ou importe son fichier FIT depuis Garmin Connect.</p>
+ <div class="card"><h2>${x?'Modifier la sortie':'Saisie manuelle'}</h2><form id="run-form"><label class="field"><span>Date</span><input type="date" name="date" required min="2000-01-01" max="${today}" value="${x?.date||today}"></label>
+ <label class="field"><span>Distance (km)</span><input name="distance" type="number" min=".001" max="1000" inputmode="decimal" step="any" required placeholder="5,00" value="${x?.distance??''}"></label>
+ <span class="field-label">Durée</span><div class="duration-grid"><label class="field"><span>Heures</span><input type="number" name="hours" min="0" max="168" inputmode="numeric" value="${Math.floor(seconds/3600)||''}" placeholder="0"></label><label class="field"><span>Minutes</span><input type="number" name="minutes" min="0" max="59" inputmode="numeric" value="${Math.floor(seconds%3600/60)||''}" placeholder="30"></label><label class="field"><span>Secondes</span><input type="number" name="seconds" min="0" max="59" inputmode="numeric" value="${seconds%60||''}" placeholder="0"></label></div>
+ <label class="field"><span>Ressenti (effort perçu)</span>${rpeSelect(x?.rpe||0)}</label><label class="field"><span>Note (facultative)</span><textarea name="note" maxlength="1000" placeholder="Terrain, fatigue, sensations…">${esc(x?.note||'')}</textarea></label><button class="primary block" type="submit">${x?'Enregistrer les modifications':'Valider la course'}</button>${x?'<button class="small-btn block" type="button" data-action="cancel-run" style="margin-top:8px">Annuler</button>':''}</form></div>
+ <div class="card"><h2>Importer un FIT Garmin</h2><p class="notice">Seules les sessions de course sont importées, à partir de la date, de la distance et du temps actif. Décompresse le ZIP Garmin si nécessaire.</p><label class="file-action">Choisir un fichier .FIT<input type="file" id="fit-file" accept=".fit,application/octet-stream"></label>
+ ${fitPending.length?`<form id="fit-form" style="margin-top:16px"><h3>Vérifier l’import</h3>${fitPending.map((r,i)=>`<div class="list-row"><div class="row-meta"><strong>${fmt(r.distance,3)} km · ${C.fmtDuration(r.duration)}</strong><p class="muted">${dateText(r.date)} · ${C.fmtPace(r.duration,r.distance)}</p><label class="field" style="margin:8px 0 0"><span>Ressenti</span>${rpeSelect(0,'rpe'+i)}</label></div></div>`).join('')}<button class="primary block" type="submit">Importer ${fitPending.length} sortie${fitPending.length===1?'':'s'}</button><button class="small-btn block" type="button" style="margin-top:8px" data-action="cancel-fit">Annuler</button></form>`:''}</div>
+ <div class="section">${section('Historique','<span class="muted">'+state.runs.length+' sorties</span>')}<div class="card">${latest(state.runs).map(r=>`<div class="list-row"><div class="row-meta"><strong>${fmt(r.distance,3)} km · ${C.fmtDuration(r.duration)}</strong><div class="muted">${dateText(r.date)} · ${C.fmtPace(r.duration,r.distance)} · ${r.source==='fit'?'FIT':'manuel'}${r.rpe?' · RPE '+r.rpe+'/10':''}</div></div><button class="icon-btn" data-action="run-detail" data-id="${esc(r.id)}" aria-label="Voir la course">→</button></div>`).join('')||'<p class="history-empty">Aucune course enregistrée.</p>'}</div></div>`;
+}
+function chart(weights){
+ if(!weights.length)return '<div class="empty-chart">Ajoute une première pesée pour afficher la courbe.</div>';
+ const data=[...weights].sort((a,b)=>a.date.localeCompare(b.date)),W=330,H=190,L=35,R=12,T=16,B=36;
+ const dmin=C.dayNumber(data[0].date),dmax=Math.max(dmin+1,C.dayNumber(data.at(-1).date)),lo=Math.floor(Math.min(65,...data.map(x=>x.kg))-1),hi=Math.ceil(Math.max(65,...data.map(x=>x.kg))+1);
+ const X=d=>L+(C.dayNumber(d)-dmin)/(dmax-dmin)*(W-L-R),Y=y=>T+(hi-y)/(hi-lo)*(H-T-B);
+ const pts=data.map(x=>X(x.date).toFixed(2)+','+Y(x.kg).toFixed(2)).join(' ');
+ const grid=[lo,lo+(hi-lo)/2,hi];
+ return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du poids et ligne objectif à 65 kilogrammes">${grid.map(v=>`<line x1="${L}" y1="${Y(v)}" x2="${W-R}" y2="${Y(v)}" stroke="#313b52"/><text x="0" y="${Y(v)+4}">${fmt(v,1)}</text>`).join('')}<line x1="${L}" y1="${Y(65)}" x2="${W-R}" y2="${Y(65)}" stroke="#b7a3ff" stroke-width="1.5" stroke-dasharray="5 5"/><text x="${W-R}" y="${Y(65)-6}" text-anchor="end" style="fill:#b7a3ff">65 kg</text><polyline points="${pts}" fill="none" stroke="#a9f7d7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>${data.length<=80?data.map(x=>`<circle cx="${X(x.date)}" cy="${Y(x.kg)}" r="3" fill="#a9f7d7"><title>${dateText(x.date)} : ${fmt(x.kg,2)} kg</title></circle>`).join(''):''}<text x="${L}" y="${H-10}">${shortDate(data[0].date)}</text>${data.length>1?`<text x="${W-R}" y="${H-10}" text-anchor="end">${shortDate(data.at(-1).date)}</text>`:''}</svg>`;
+}
+function weight(){
+ const weights=latest(state.weights),last=weights[0],wb=C.weightBonus(weights),baseline=wb.baseline,progress=baseline===null?0:baseline>=65?100:clamp((last.kg-baseline)/(65-baseline)*100,0,100);
+ return `<p class="eyebrow">OBJECTIF PERSONNEL</p><h1>Poids</h1><p class="page-sub">Suis la tendance à long terme, pas les fluctuations quotidiennes.</p><div class="card"><div class="spaced"><div><span class="muted">Dernière mesure</span><div class="weight-now">${last?fmt(last.kg,2):'—'} <small>kg</small></div></div><div style="text-align:right"><span class="muted">Objectif</span><h2 style="margin:6px 0 0">65 kg</h2>${last?'<span class="muted">'+(last.kg>=65?'Objectif atteint':fmt(65-last.kg,2)+' kg restants')+'</span>':''}</div></div>${bar(progress,100)}${chart(weights)}<div class="stat-grid"><div><span class="muted">Départ</span><strong>${baseline===null?'—':fmt(baseline,2)+' kg'}</strong></div><div><span class="muted">Bonus confirmé</span><strong>+${wb.xp} XP</strong></div></div><p class="notice">+30 XP par palier de 0,5 kg au-dessus de ta première mesure, jusqu’à 65 kg, confirmé par deux pesées espacées d’au moins 7 jours sans mesure intermédiaire sous le palier. Chaque palier ne compte qu’une fois.</p></div>
+ <div class="card"><h2>Ajouter une pesée</h2><form id="weight-form"><label class="field"><span>Date</span><input type="date" name="date" min="2000-01-01" max="${today}" value="${today}" required></label><label class="field"><span>Poids (kg)</span><input type="number" name="kg" min="20" max="300" step="any" inputmode="decimal" placeholder="${last?fmt(last.kg,1):'60,0'}" required></label><button class="primary block" type="submit">Enregistrer la pesée</button><p class="settings-note">Une seule mesure par jour : une nouvelle saisie à la même date remplace la précédente.</p></form></div><div class="section">${section('Historique')}<div class="card">${weights.map(x=>`<div class="list-row"><div class="row-meta"><strong>${fmt(x.kg,2)} kg</strong><span class="muted">${dateText(x.date)}</span></div><button class="icon-btn" data-action="delete-weight" data-id="${esc(x.id)}" aria-label="Supprimer la pesée">×</button></div>`).join('')||'<p class="history-empty">Aucune pesée enregistrée.</p>'}</div></div>`;
+}
+function settings(){
+ const score=C.calculate(state,today);
+ return `<button class="back" data-tab="home">← Accueil</button><p class="eyebrow">SYSTÈME</p><h1>Réglages</h1><p class="page-sub">Ton journal est conservé dans ce navigateur, sur cet appareil.</p>
+ <div class="card"><h2>Sauvegarde JSON</h2><p class="notice">Exporte régulièrement tes données, notamment avant une réinstallation ou un changement d’iPhone. Elles ne sont jamais synchronisées automatiquement.</p><div class="footer-buttons"><button class="primary block" data-action="export">Exporter la sauvegarde</button><label class="file-action">Restaurer une sauvegarde<input type="file" id="json-file" accept=".json,application/json"></label></div><p class="settings-note">La restauration remplace les journaux après confirmation, sans faire baisser le rang déjà acquis.</p><p class="online-status">${offlineReady?'✓ Application hors ligne préparée.':'Le mode hors ligne requiert une première ouverture en HTTPS.'}</p>${storageBlocked?'<p class="notice warning">Stockage indisponible : vérifie que Safari autorise le stockage, ou restaure une sauvegarde.</p>':''}</div>
+ <div class="card"><h2>Règles XP</h2><div class="rules"><p><strong>Muscu & course :</strong> 100 XP par activité, au maximum 3 par sport et par semaine.</p><p><strong>Semaine validée :</strong> 2 muscu + 2 courses = +100 XP. Les semaines non consécutives se cumulent.</p><p><strong>Quêtes :</strong> 30 XP chacune, 3 nouvelles chaque lundi (aucun doublon de la semaine précédente).</p><p><strong>Inactivité :</strong> −100 XP pour une semaine terminée sans muscu ni course, à partir de la semaine d’installation. La pause neutralise ce malus. Le total ne descend jamais sous 0 ; le rang acquis est conservé.</p><p><strong>Poids :</strong> aucun XP pour la saisie seule ; bonus de 30 XP par palier confirmé de +0,5 kg jusqu’à la cible, selon les règles de l’onglet Poids.</p></div></div>
+ <div class="card"><h2>Rangs</h2><table class="rank-table"><thead><tr><th>Rang</th><th>XP</th><th>Semaines validées</th></tr></thead><tbody>${C.RANKS.map(r=>`<tr class="${r.name===score.rank.name?'current':''}"><td>${r.name}${r.name===score.rank.name?' ✓':''}</td><td>${fmt(r.xp)}</td><td>${r.weeks}</td></tr>`).join('')}</tbody></table><p class="notice">Les deux conditions sont nécessaires. Un rang acquis ne redescend jamais, même après un malus ou une correction de données.</p></div>
+ <div class="card"><h2>À propos</h2><p class="notice">HYBRIDE · V1.0. Aucun compte, aucune API, aucune publicité. Le code est statique ; les journaux et les FIT restent dans l’appareil.</p><p class="notice">Sur iPhone : ouvrir avec Safari, Partager → Sur l’écran d’accueil. Après installation, ouvrir l’app une première fois avec une connexion.</p></div>`;
+}
+function render(){
+ today=C.isoDate();const page={home,strength,run,weight,settings}[tab]||home;
+ main.innerHTML=page();document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.tab===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+}
+function showDialog(html){dialog.innerHTML=html;if(!dialog.open)dialog.showModal();}
+function closeDialog(){if(dialog.open)dialog.close();dialog.innerHTML='';}
+function confirmAction(title,message,action){
+ showDialog(`<h2>${esc(title)}</h2><p>${esc(message)}</p><div class="actions"><button class="secondary" data-action="dialog-close">Annuler</button><button class="danger" id="confirm-btn">Confirmer</button></div>`);document.querySelector('#confirm-btn').addEventListener('click',()=>{closeDialog();action();},{once:true});
+}
+function workoutDetail(x){
+ showDialog(`<h2>Séance ${x.plan} · ${dateText(x.date)}</h2>${C.PLANS[x.plan].exercises.filter(e=>x.exercises[e.id]?.length).map(e=>`<div class="list-row"><div class="row-meta"><strong>${e.name}</strong><span class="muted">${x.exercises[e.id].map(s=>s.reps+' × '+fmt(s.load,2)+' kg').join(' · ')}</span></div></div>`).join('')}${x.note?'<p style="white-space:pre-wrap;margin-top:12px">'+esc(x.note)+'</p>':''}<div class="footer-buttons" style="margin-top:15px"><button class="primary" data-action="edit-workout" data-id="${esc(x.id)}">Modifier</button><button class="danger" data-action="delete-workout" data-id="${esc(x.id)}">Supprimer</button><button class="secondary" data-action="dialog-close">Fermer</button></div>`);
+}
+function runDetail(x){
+ showDialog(`<h2>${fmt(x.distance,3)} km · ${dateText(x.date)}</h2><p>${C.fmtDuration(x.duration)} · ${C.fmtPace(x.duration,x.distance)}<br>Ressenti : ${x.rpe?x.rpe+'/10':'non renseigné'} · ${x.source==='fit'?'FIT':'Saisie manuelle'}</p>${x.note?'<p style="white-space:pre-wrap">'+esc(x.note)+'</p>':''}<div class="footer-buttons"><button class="primary" data-action="edit-run" data-id="${esc(x.id)}">Modifier</button><button class="danger" data-action="delete-run" data-id="${esc(x.id)}">Supprimer</button><button class="secondary" data-action="dialog-close">Fermer</button></div>`);
+}
+function exportData(){
+ persistRank();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hybride-sauvegarde-'+today+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Sauvegarde préparée. Conserve-la dans Fichiers.');
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button');if(!b)return;today=C.isoDate();
+ if(b.dataset.tab){navigate(b.dataset.tab);return;}
+ const a=b.dataset.action,id=b.dataset.id;
+ if(a==='settings'){navigate('settings');return;}
+ if(a==='quest'){const w=C.weekOf(today);if(update(s=>{const arr=s.quests[w]||[];s.quests[w]=arr.includes(id)?arr.filter(x=>x!==id):[...arr,id];}))toast('Quête mise à jour.');}
+ if(a==='pause'){const w=C.weekOf(today),paused=state.pauses.includes(w);if(update(s=>{s.pauses=paused?s.pauses.filter(x=>x!==w):[...s.pauses,w];}))toast(paused?'Pause désactivée.':'Pause activée pour cette semaine.');}
+ if(a==='start')startWorkout(b.dataset.plan);
+ if(a==='cancel-workout'){readDraft();confirmAction('Abandonner ce brouillon ?','Les séries saisies et non validées seront supprimées.',()=>{draft=null;saveDraft();render();});}
+ if(a==='add-set'||a==='remove-set'){readDraft();const rows=draft.rows[id],scroll=window.scrollY;if(a==='add-set'&&rows.length<12)rows.push({reps:'',load:''});if(a==='remove-set'&&rows.length>1)rows.pop();saveDraft();render();window.scrollTo(0,scroll);}
+ if(a==='workout-detail'){const x=state.workouts.find(x=>x.id===id);if(x)workoutDetail(x);}
+ if(a==='run-detail'){const x=state.runs.find(x=>x.id===id);if(x)runDetail(x);}
+ if(a==='edit-workout'){const x=state.workouts.find(x=>x.id===id);closeDialog();if(x)startWorkout(x.plan,x);}
+ if(a==='edit-run'){runEdit=state.runs.find(x=>x.id===id)||null;closeDialog();render();window.scrollTo(0,0);}
+ if(a==='cancel-run'){runEdit=null;render();}
+ if(a==='cancel-fit'){fitPending=[];render();}
+ if(a==='delete-workout'||a==='delete-run'||a==='delete-weight'){const key=a==='delete-workout'?'workouts':a==='delete-run'?'runs':'weights';confirmAction('Supprimer cette entrée ?','Les XP et statistiques seront recalculés. Ton rang acquis reste conservé.',()=>{if(update(s=>s[key]=s[key].filter(x=>x.id!==id)))toast('Entrée supprimée.');});}
+ if(a==='export')exportData();
+ if(a==='dialog-close')closeDialog();
+});
+document.addEventListener('input',e=>{if(e.target.closest('#strength-form'))readDraft();});
+document.addEventListener('submit',event=>{
+ const form=event.target;if(!['strength-form','run-form','weight-form','fit-form'].includes(form.id))return;event.preventDefault();today=C.isoDate();const fd=new FormData(form);
+ if(form.id==='strength-form'){
+  readDraft();if(!C.validDate(draft.date,today)){toast('Date invalide.');return;}
+  const exercises={};
+  for(const e of C.PLANS[draft.plan].exercises){const list=[];for(const row of draft.rows[e.id]){
+   if(row.reps===''&&row.load==='')continue;if(row.reps===''){toast('Répétitions manquantes : '+e.name);return;}
+   const reps=Number(row.reps),load=row.load===''?0:Number(row.load);
+   if(!Number.isInteger(reps)||reps<1||reps>500||!Number.isFinite(load)||load<0||load>500){toast('Vérifie les valeurs de '+e.name+'.');return;}list.push({reps,load});}
+   if(list.length)exercises[e.id]=list;
+  }
+  if(!Object.keys(exercises).length){toast('Saisis au moins une série effectuée.');return;}
+  const next=copy(state),entry={id:draft.id||C.id(),date:draft.date,plan:draft.plan,exercises,note:draft.note};
+  next.workouts=next.workouts.filter(x=>x.id!==entry.id);next.workouts.push(entry);
+  if(persist(next)){draft=null;saveDraft();render();window.scrollTo(0,0);toast('Séance enregistrée.');}
+ }
+ if(form.id==='run-form'){
+  const date=String(fd.get('date')),distance=Number(fd.get('distance')),duration=Number(fd.get('hours')||0)*3600+Number(fd.get('minutes')||0)*60+Number(fd.get('seconds')||0);
+  if(!C.validDate(date,today)||!Number.isFinite(distance)||distance<=0||!Number.isInteger(duration)||duration<1||duration>604800){toast('Vérifie la date, la distance et la durée.');return;}
+  const entry={id:runEdit?.id||C.id(),date,distance,duration,rpe:Number(fd.get('rpe')),note:String(fd.get('note')),source:runEdit?.source||'manual',fitKey:runEdit?.fitKey||''};
+  const next=copy(state);next.runs=next.runs.filter(r=>r.id!==entry.id);next.runs.push(entry);
+  if(persist(next)){runEdit=null;render();window.scrollTo(0,0);toast('Course enregistrée.');}
+ }
+ if(form.id==='weight-form'){
+  const date=String(fd.get('date')),kg=Number(fd.get('kg'));if(!C.validDate(date,today)||!Number.isFinite(kg)||kg<20||kg>300){toast('Vérifie la date et le poids.');return;}
+  const old=state.weights.find(x=>x.date===date);
+  const commit=()=>{if(update(s=>{s.weights=s.weights.filter(x=>x.date!==date);s.weights.push({id:old?.id||C.id(),date,kg});}))toast('Pesée enregistrée.');};
+  if(old)confirmAction('Remplacer la pesée ?',dateText(date)+' : '+fmt(old.kg,2)+' kg → '+fmt(kg,2)+' kg.',commit);else commit();
+ }
+ if(form.id==='fit-form'){
+  const next=copy(state);let count=0;
+  fitPending.forEach((r,i)=>{if(!next.runs.some(x=>x.fitKey&&x.fitKey===r.fitKey)){next.runs.push({...r,id:C.id(),rpe:Number(fd.get('rpe'+i)),note:''});count++;}});
+  if(persist(next)){fitPending=[];render();toast(count?count+' sortie(s) importée(s).':'Aucune nouvelle sortie.');}
+ }
+});
+document.addEventListener('change',async e=>{
+ const input=e.target,file=input.files?.[0];if(!file)return;
+ if(input.id==='fit-file'){
+  try{if(file.size>50*1024*1024)throw Error('Fichier trop volumineux (50 Mo maximum).');const parsed=F.parse(await file.arrayBuffer());let duplicates=0;const keys=new Set(state.runs.map(x=>x.fitKey).filter(Boolean));fitPending=parsed.filter(r=>{if(keys.has(r.fitKey)){duplicates++;return false;}keys.add(r.fitKey);return C.validDate(r.date,today)&&r.distance>=.001;});render();if(!fitPending.length)toast(duplicates?'Sortie(s) déjà importée(s).':'Aucune sortie importable à une date valide.');else toast(fitPending.length+' sortie(s) à vérifier'+(duplicates?', '+duplicates+' doublon(s) ignoré(s).':'.'));}catch(err){fitPending=[];render();toast(err.message||'Import FIT impossible.');}
+ }
+ if(input.id==='json-file'){
+  try{if(file.size>20*1024*1024)throw Error('Sauvegarde trop volumineuse (20 Mo maximum).');const incoming=C.cleanBackup(JSON.parse(await file.text()),today);
+  confirmAction('Restaurer cette sauvegarde ?',incoming.workouts.length+' muscu, '+incoming.runs.length+' courses, '+incoming.weights.length+' pesées. Les données actuelles seront remplacées.',()=>{
+   if(C.RANKS.findIndex(r=>r.name===state.rank)>C.RANKS.findIndex(r=>r.name===incoming.rank))incoming.rank=state.rank;
+   if(persist(incoming,true)){draft=null;saveDraft();runEdit=null;fitPending=[];render();toast('Sauvegarde restaurée.');}
+  });}catch(err){toast(err.message||'Sauvegarde illisible.');}finally{input.value='';}
+ }
+});
+dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
+initial();persistRank();render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const old=today;today=C.isoDate();persistRank();if(old!==today&&(tab==='home'||tab==='settings'))render();}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{state=C.cleanBackup(JSON.parse(e.newValue),C.isoDate());if(tab==='home'||tab==='settings')render();else toast('Données modifiées dans un autre onglet.');}catch{}}});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if(tab==='settings')render();}).catch(()=>{});}
+})();

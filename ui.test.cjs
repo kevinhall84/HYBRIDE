@@ -1,0 +1,30 @@
+/* Smoke tests in a lightweight mocked DOM. Not a real-browser PWA test. */
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const C=require('../core.js'),F=require('../fit.js');
+const store=new Map(), listeners={},winListeners={};
+const mockNode=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},appendChild(){},click(){},remove(){}});
+const main=mockNode(),toast=mockNode(),dialog={...mockNode(),open:false,showModal(){this.open=true},close(){this.open=false}},confirm=mockNode();
+let form=null;
+const doc={querySelector(q){return {'#main':main,'#toast':toast,'#dialog':dialog,'#confirm-btn':confirm,'#strength-form':form}[q]||null;},querySelectorAll(){return []},addEventListener(n,fn){listeners[n]=fn},createElement(){return mockNode()},body:mockNode()};
+const context={window:{HybridCore:C,HybridFit:F,scrollTo(){},addEventListener(n,fn){winListeners[n]=fn}},document:doc,navigator:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>0,clearTimeout(){},FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]??null}},console,Blob,URL};
+vm.runInNewContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
+const click=(dataset)=>listeners.click({target:{closest:()=>({dataset})}});
+const submit=(id,data,elements={})=>{form={id,data,elements};listeners.submit({target:form,preventDefault(){}});form=null;};
+assert.match(main.innerHTML,/Salut, Kévin/);
+click({action:'quest',id:C.questList(C.weekOf(C.isoDate()))[0].id});
+assert.match(main.innerHTML,/quest completed/);
+click({action:'pause'});assert.match(main.innerHTML,/aria-pressed="true"/);
+click({tab:'strength'});assert.match(main.innerHTML,/Force & stabilité/);
+click({action:'start',plan:'A'});assert.match(main.innerHTML,/Squat goblet/);
+const elements={date:{value:C.isoDate()},note:{value:'Test'}};
+for(const e of C.PLANS.A.exercises)for(let i=0;i<e.sets;i++){elements[e.id+'-r'+i]={value:''};elements[e.id+'-l'+i]={value:''};}
+elements['goblet-r0'].value='10';elements['goblet-l0'].value='12';
+submit('strength-form',{},elements);assert.match(main.innerHTML,/1 séries/);
+click({action:'start',plan:'A'});assert.match(main.innerHTML,/Dernière fois.*10 × 12 kg/);
+click({tab:'run'});assert.match(main.innerHTML,/Importer un FIT Garmin/);
+submit('run-form',{date:C.isoDate(),distance:5,hours:0,minutes:30,seconds:0,rpe:5,note:'Test'});assert.match(main.innerHTML,/5 km · 30 min/);
+click({tab:'weight'});submit('weight-form',{date:C.isoDate(),kg:60.5});assert.match(main.innerHTML,/60,5/);
+click({tab:'home'});assert.match(main.innerHTML,/230 <small>XP/);
+const stored=JSON.parse(store.get('hybride-journal-v1'));assert.equal(stored.workouts.length,1);assert.equal(stored.runs.length,1);assert.equal(stored.weights.length,1);
+click({action:'settings'});assert.match(main.innerHTML,/Sauvegarde JSON/);assert.match(main.innerHTML,/20\s000/);
+console.log('Smoke tests de rendu et formulaires (DOM simulé) : OK');

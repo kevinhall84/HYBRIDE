@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    await page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok',{},{timeout:20000});
    return {page,ctx};
   }
-  const today=C.isoDate(),legacy={...C.fresh(today),version:1};legacy.weights.push({id:'v1-weight',date:today,kg:60});
+  const today=C.isoDate(),legacy={...C.fresh(today),version:1};legacy.weights.push({id:'v1-weight',date:today,kg:60});legacy.workouts.push({id:'legacy-b',date:today,plan:'B',exercises:{rowone:[{reps:10,load:6}]},note:'ancien'});
   const a=await device(legacy);assert.equal(remote.journal.weights.length,1);
   assert.match(await a.page.locator('#main').innerText(),/60 kg/);
   const b=await device();assert.match(await b.page.locator('#main').innerText(),/60 kg/);
@@ -89,7 +89,22 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await b.page.locator('#restore-history').click();await b.page.locator('#confirm-btn').click();
   await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   assert.equal(remote.journal.quests[C.weekOf(today)]?.length||0,0);
-  await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
+  await b.page.locator('.nav [data-tab=home]').click();await b.page.locator('[data-action=weekly-report]').click();
+  assert.match(await b.page.locator('#dialog').innerText(),/Bilan hebdomadaire/);assert.match(await b.page.locator('#dialog').innerText(),/Musculation/);
+  await b.page.locator('#dialog [data-action=dialog-close]').click();
+  await b.page.locator('.nav [data-tab=strength]').click();await b.page.locator('[data-action=workout-detail][data-id=legacy-b]').click();
+  assert.match(await b.page.locator('#dialog').innerText(),/Rowing unilatéral/);
+  await b.page.locator('#dialog [data-action=dialog-close]').click();
+  await b.page.locator('[data-action=start][data-plan=B]').click();
+  assert.equal(await b.page.locator('#strength-form input[name=row-r0]').count(),1);
+  assert.equal(await b.page.locator('#strength-form input[name=rowone-r0]').count(),0);
+  await b.page.locator('#strength-form input[name=row-r0]').fill('10');
+  await b.page.locator('#strength-form input[name=row-l0]').fill('8');
+  await b.page.locator('#strength-form button[type=submit]').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert(remote.journal.workouts.some(w=>w.exercises.row?.[0]?.load===8));
+  assert(remote.journal.workouts.some(w=>w.exercises.rowone?.[0]?.load===6));
+  await b.page.locator('[data-action=settings]').click();await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
   assert.equal(await b.page.locator('#app').isVisible(),false);
   console.log('Navigateur : connexion, import V1, deux appareils, hors ligne/reconnexion, rechargement, conflit, récupération après effacement, cache hors ligne et déconnexion OK');
  }finally{await browser.close();server.close();}

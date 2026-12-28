@@ -1,6 +1,6 @@
-# HYBRIDE — Journal sportif (V2.1.0)
+# HYBRIDE — Journal sportif (V2.1.1)
 
-PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 2.
+PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 3.
 
 ## Connexion et migration
 
@@ -19,6 +19,12 @@ PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Sup
 - Les brouillons musculation non validés restent locaux. L'export/import JSON reste disponible ; restaurer un JSON remplace volontairement le journal après confirmation. Les données V1 originales sont conservées sur l'appareil et migrées une seule fois.
 - La date de départ la plus ancienne et le rang maximal sont conservés lors d'une fusion initiale. Sans historique commun entre deux journaux V1, une absence d'entrée ne peut pas être distinguée d'une suppression antérieure ; vérifier la fusion initiale.
 - Supabase Free et GitHub Pages : aucun service payant ajouté. Le forfait gratuit peut être suspendu pour inactivité ou évoluer ; garder des exports JSON.
+
+## Nouveautés V2.1.1
+
+- Rowing haltères en A et B ; les anciens rowings unilatéraux restent consultables et modifiables.
+- Bilan hebdomadaire consultable depuis l’accueil, pour la semaine actuelle ou passée.
+- Format JSON 3 : appliquer `supabase/v211_rowing.sql` avant la publication ; les anciens formats restent importables, les écritures rétrogrades sont refusées.
 
 ## Nouveautés V2.1
 
@@ -75,7 +81,7 @@ Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pes
 
 - Fichiers statiques, pas de build requis. `fit.js` inchangé ; `core.js` contient les règles V2.1.
 - `sync-merge.js` : fusion pure ; `sync.js` : authentification et synchronisation.
-- `supabase/schema.sql` : schéma appliqué sur le projet existant (installe uniquement sur un projet neuf ayant un seul compte confirmé). Appliquer ensuite `supabase/v21_history.sql` pour la V2.1.
+- `supabase/schema.sql` : schéma appliqué sur le projet existant (installe uniquement sur un projet neuf ayant un seul compte confirmé). Appliquer ensuite `supabase/v21_history.sql` pour la V2.1, puis `supabase/v211_rowing.sql` pour la V2.1.1.
 - SDK Supabase 2.121.0 épinglé, bundle distribué localement dans `vendor/` (licence incluse). Pour le régénérer : `npm ci`, puis copier `node_modules/@supabase/supabase-js/dist/umd/supabase.js` dans `vendor/`.
 - Lancer `npm ci`, `npx playwright install chromium`, puis `npm test`. Le test navigateur utilise des réponses Supabase simulées ; le test RLS de production est réalisé séparément avec des transactions annulées.
 - Lancer un serveur statique local : `python -m http.server 8000`. Ne pas ouvrir index.html directement.

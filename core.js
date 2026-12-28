@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=2, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
+const DAY=86400000, VERSION=3, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -23,11 +23,17 @@ A:{title:'Force & stabilité',description:'Enchaîne les mouvements sans te pres
 B:{title:'Unilatéral & gainage',description:'Un complément à A pour travailler tout le corps et la stabilité.',exercises:[
 {id:'lunge',name:'Fentes arrière lestées',sets:3,reps:'8–12 / jambe',defaultReps:10,load:'par haltère',tip:'Pas contrôlé, genou stable. Répétitions par jambe.'},
 {id:'floorpress',name:'Développé au sol',sets:3,reps:'8–12',defaultReps:10,load:'par haltère',tip:'Coudes à environ 45°, amplitude confortable.'},
-{id:'rowone',name:'Rowing unilatéral',sets:3,reps:'8–12 / côté',defaultReps:10,load:'haltère',tip:'Appui stable, éviter la rotation du tronc.'},
+{id:'row',name:'Rowing haltères',sets:3,reps:'8–12',defaultReps:10,load:'par haltère',tip:'Dos neutre, coudes vers les hanches.'},
 {id:'bridge',name:'Pont fessier lesté',sets:3,reps:'10–15',defaultReps:12,load:'charge totale',tip:'Charge sur le bassin protégée, pousser par les talons.'},
 {id:'lateral',name:'Élévations latérales',sets:2,reps:'12–15',defaultReps:12,load:'par haltère',tip:'Charge légère, amplitude confortable.'},
 {id:'calf',name:'Mollets debout',sets:2,reps:'12–20',defaultReps:15,load:'charge totale',tip:'Montée et descente lentes. Appui si besoin.'}]}
 };
+const LEGACY_ROW={id:'rowone',name:'Rowing unilatéral',sets:3,reps:'8–12 / côté',defaultReps:10,load:'haltère',tip:'Appui stable, éviter la rotation du tronc.'};
+function planExercises(plan,record={}){
+ const list=PLANS[plan].exercises;
+ if(plan!=='B'||!Object.hasOwn(record,'rowone'))return list;
+ return list.flatMap(e=>e.id==='row'?(Object.hasOwn(record,'row')?[e,LEGACY_ROW]:[LEGACY_ROW]):[e]);
+}
 const isoDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dayNumber=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return NaN;const n=Date.parse(s+'T00:00:00Z')/DAY;return Number.isFinite(n)&&new Date(n*DAY).toISOString().slice(0,10)===s?n:NaN;};
 const fromDay=n=>new Date(n*DAY).toISOString().slice(0,10);
@@ -129,7 +135,7 @@ function fmtDuration(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Mat
 function fmtPace(sec,km){if(!km||!sec)return '—';const v=Math.round(sec/km);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+' /km';}
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||![1,VERSION].includes(s.version))fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,2,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -138,7 +144,7 @@ function cleanBackup(s,today=isoDate()){
  const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
  const item=x=>{if(!x||!str(x.id,200)||!x.id||unique.has(x.id)||!validDate(x.date,today))fail('identifiant ou date incorrecte.');unique.add(x.id);};
  const workouts=s.workouts.map(x=>{item(x);if(!PLANS[x.plan]||!x.exercises||typeof x.exercises!=='object')fail('séance muscu.');
- const exercises={};for(const e of PLANS[x.plan].exercises){const sets=x.exercises[e.id];if(sets===undefined)continue;if(!Array.isArray(sets)||sets.length>12)fail('séries.');
+ const exercises={};for(const e of planExercises(x.plan,x.exercises)){const sets=x.exercises[e.id];if(sets===undefined)continue;if(!Array.isArray(sets)||sets.length>12)fail('séries.');
  exercises[e.id]=sets.map(a=>{if(!a||!num(a.reps,1,500)||!Number.isInteger(a.reps)||!num(a.load,0,500))fail('répétitions ou charge.');return {reps:a.reps,load:a.load};});}
  if(!Object.values(exercises).some(a=>a.length))fail('séance vide.');
  return {id:x.id,date:x.date,plan:x.plan,exercises,note:str(x.note,1000)?x.note:''};});
@@ -160,5 +166,5 @@ function cleanBackup(s,today=isoDate()){
  const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards};
  const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;return journal;
 }
-return {DAY,VERSION,RANKS,QUESTS,PLANS,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};
+return {DAY,VERSION,RANKS,QUESTS,PLANS,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};
 });

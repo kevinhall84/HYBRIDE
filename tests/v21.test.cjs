@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),C=require('../core.js'),M=require('..
 const day='2026-01-05',today='2026-02-01',base=C.fresh(day);
 const w=(n,kg)=>({id:'w'+n,date:C.addDays(day,n),kg});
 let old={...base,version:1,weights:[w(0,60),w(7,60.5),w(14,60.6)]};
-let migrated=C.cleanBackup(old,today);assert.equal(migrated.version,2);assert.equal(migrated.weightAwards.length,1);assert.equal(C.weightProgress(migrated,today).xp,30);assert.equal(migrated.weightBaseline.kg,60);
+let migrated=C.cleanBackup(old,today);assert.equal(migrated.version,3);assert.equal(migrated.weightAwards.length,1);assert.equal(C.weightProgress(migrated,today).xp,30);assert.equal(migrated.weightBaseline.kg,60);
 let s=C.cleanBackup({...base,weights:[w(0,60),w(7,60.4),w(9,60.6),w(11,60.8),w(14,60.4),w(16,60.8),w(18,60.6)]},today);
 assert.equal(s.weightAwards.length,1);assert.equal(C.weightProgress(s,today).xp,30);
 s=C.cleanBackup({...s,weights:[w(0,60),w(18,60)]},today);assert.equal(s.weightAwards.length,1);assert.equal(C.weightProgress(s,today).xp,30);
@@ -20,3 +20,13 @@ assert.equal(C.strengthSuggestion(exercise,[session(12,10),session(12,10,C.addDa
 assert.equal(C.strengthSuggestion(exercise,[session(11,10),session(12,10)]).kind,'reps');
 assert.equal(C.strengthSuggestion(exercise,[session(12,10),session(12,12)]).kind,'hold');
 console.log('V2.1 : migration des bonus, moyenne, conservation, pauses et progression muscu OK');
+
+const oldB={id:'old-b',plan:'B',date:day,note:'ancien',exercises:{rowone:[{reps:12,load:10}]}};
+const newB={id:'new-b',plan:'B',date:day,note:'nouveau',exercises:{row:[{reps:10,load:8}]}};
+const oldJournal=C.cleanBackup({...base,version:2,workouts:[oldB]},today);
+assert.deepEqual(oldJournal.workouts,[oldB]);
+assert.deepEqual(C.cleanBackup({...oldJournal,workouts:[oldB,newB]},today).workouts,[oldB,newB]);
+assert(C.planExercises('B').some(e=>e.id==='row'));assert(!C.planExercises('B').some(e=>e.id==='rowone'));
+assert(C.planExercises('B',oldB.exercises).some(e=>e.id==='rowone'));
+assert.equal(M.merge(base,oldJournal,{...base,workouts:[newB]}).journal.workouts.length,2);
+console.log('V2.1.1 : séparation des rowings et compatibilité format 2 OK');

@@ -2,7 +2,7 @@
 (() => {
 const C=window.HybridCore,F=window.HybridFit,KEY='hybride-journal-v1',DRAFT='hybride-draft-v1';
 const main=document.querySelector('#main'),dialog=document.querySelector('#dialog'),toastEl=document.querySelector('#toast');
-let today=C.isoDate(),state,tab='home',draft=null,runEdit=null,fitPending=[],toastTimer,storageBlocked=false,offlineReady=false;
+let today=C.isoDate(),state,tab='home',draft=null,runEdit=null,fitPending=[],toastTimer,storageBlocked=false,offlineReady=false,formDirty=false;
 const fmt=(n,d=0)=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d});
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const dateText=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
@@ -11,24 +11,23 @@ const latest=arr=>[...arr].reverse().sort((a,b)=>b.date.localeCompare(a.date));
 const copy=x=>JSON.parse(JSON.stringify(x));
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 function toast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),4000);}
-function initial(){
- try{const raw=localStorage.getItem(KEY);state=raw?C.cleanBackup(JSON.parse(raw),today):C.fresh(today);
- if(!raw)localStorage.setItem(KEY,JSON.stringify(state));
- const rawDraft=localStorage.getItem(DRAFT);if(rawDraft){const obj=JSON.parse(rawDraft);if(obj&&C.PLANS[obj.plan]&&obj.rows&&typeof obj.rows==='object'&&C.validDate(obj.date,today))draft=obj;}
- }catch(err){
-  state=C.fresh(today);storageBlocked=true;setTimeout(()=>toast('Stockage local indisponible ou sauvegarde illisible. Restaure un JSON dans les réglages.'),100);
- }
+const Sync=window.HybridSync;
+function initial(journal,uid,legacy){
+ state=C.cleanBackup(journal,C.isoDate());today=C.isoDate();tab='home';draft=null;runEdit=null;fitPending=[];storageBlocked=false;
+ try{const dk=Sync.draftKey();const saved=localStorage.getItem(dk);const rawDraft=saved||(legacy?localStorage.getItem(DRAFT):null);
+ if(rawDraft){const obj=JSON.parse(rawDraft);if(obj&&C.PLANS[obj.plan]&&obj.rows&&typeof obj.rows==='object'&&C.validDate(obj.date,today)){draft=obj;localStorage.setItem(dk,JSON.stringify(obj));}}
+ }catch(e){toast('Brouillon local illisible.');}
+ persistRank();render();
 }
 function persist(next,force=false){
  try{
   next=C.cleanBackup(next,today);const score=C.calculate(next,today);next.rank=score.rank.name;
-  if(storageBlocked&&!force)throw Error('Stockage bloqué : restaure une sauvegarde dans les réglages.');
-  localStorage.setItem(KEY,JSON.stringify(next));state=next;storageBlocked=false;return true;
+  Sync.setLocal(next);state=next;storageBlocked=false;return true;
  }catch(e){toast(e.message||'Impossible d’enregistrer. Vérifie le stockage local.');return false;}
 }
 function persistRank(){const rank=C.calculate(state,today).rank.name;if(rank!==state.rank)persist({...state,rank});}
 function update(fn){const next=copy(state);fn(next);if(persist(next)){render();return true;}return false;}
-function saveDraft(){try{if(draft)localStorage.setItem(DRAFT,JSON.stringify(draft));else localStorage.removeItem(DRAFT);}catch{}}
+function saveDraft(){try{const dk=Sync.draftKey();if(!dk)return;if(draft)localStorage.setItem(dk,JSON.stringify(draft));else localStorage.setItem(dk,'null');}catch{}}
 function readDraft(){
  if(!draft||!document.querySelector('#strength-form'))return;
  const form=document.querySelector('#strength-form');draft.date=form.elements.date.value;draft.note=form.elements.note.value;
@@ -102,15 +101,15 @@ function weight(){
 }
 function settings(){
  const score=C.calculate(state,today);
- return `<button class="back" data-tab="home">← Accueil</button><p class="eyebrow">SYSTÈME</p><h1>Réglages</h1><p class="page-sub">Ton journal est conservé dans ce navigateur, sur cet appareil.</p>
- <div class="card"><h2>Sauvegarde JSON</h2><p class="notice">Exporte régulièrement tes données, notamment avant une réinstallation ou un changement d’iPhone. Elles ne sont jamais synchronisées automatiquement.</p><div class="footer-buttons"><button class="primary block" data-action="export">Exporter la sauvegarde</button><label class="file-action">Restaurer une sauvegarde<input type="file" id="json-file" accept=".json,application/json"></label></div><p class="settings-note">La restauration remplace les journaux après confirmation, sans faire baisser le rang déjà acquis.</p><p class="online-status">${offlineReady?'✓ Application hors ligne préparée.':'Le mode hors ligne requiert une première ouverture en HTTPS.'}</p>${storageBlocked?'<p class="notice warning">Stockage indisponible : vérifie que Safari autorise le stockage, ou restaure une sauvegarde.</p>':''}</div>
+ return `<button class="back" data-tab="home">← Accueil</button><p class="eyebrow">SYSTÈME</p><h1>Réglages</h1><p class="page-sub">Ton journal est privé et synchronisé avec tes appareils connectés.</p>
+ <div class="card"><h2>Compte & synchronisation</h2><p class="notice">La progression est sauvegardée localement puis synchronisée. Les brouillons non validés restent sur cet appareil.</p><div class="footer-buttons"><button class="primary block" data-action="sync-now">Synchroniser maintenant</button><button class="secondary block" data-action="sync-archive">Exporter les dernières versions en conflit</button><button class="secondary block" data-action="reauth">Reconnecter le compte</button><button class="secondary block" data-action="logout">Se déconnecter</button></div></div><div class="card"><h2>Sauvegarde JSON</h2><p class="notice">Exporte régulièrement tes données, notamment avant une réinstallation ou un changement d’iPhone. Les données validées sont aussi sauvegardées dans Supabase lorsque la connexion est disponible.</p><div class="footer-buttons"><button class="primary block" data-action="export">Exporter la sauvegarde</button><label class="file-action">Restaurer une sauvegarde<input type="file" id="json-file" accept=".json,application/json"></label></div><p class="settings-note">La restauration remplace les journaux après confirmation, sans faire baisser le rang déjà acquis.</p><p class="online-status">${offlineReady?'✓ Application hors ligne préparée.':'Le mode hors ligne requiert une première ouverture en HTTPS.'}</p>${storageBlocked?'<p class="notice warning">Stockage indisponible : vérifie que Safari autorise le stockage, ou restaure une sauvegarde.</p>':''}</div>
  <div class="card"><h2>Règles XP</h2><div class="rules"><p><strong>Muscu & course :</strong> 100 XP par activité, au maximum 3 par sport et par semaine.</p><p><strong>Semaine validée :</strong> 2 muscu + 2 courses = +100 XP. Les semaines non consécutives se cumulent.</p><p><strong>Quêtes :</strong> 30 XP chacune, 3 nouvelles chaque lundi (aucun doublon de la semaine précédente).</p><p><strong>Inactivité :</strong> −100 XP pour une semaine terminée sans muscu ni course, à partir de la semaine d’installation. La pause neutralise ce malus. Le total ne descend jamais sous 0 ; le rang acquis est conservé.</p><p><strong>Poids :</strong> aucun XP pour la saisie seule ; bonus de 30 XP par palier confirmé de +0,5 kg jusqu’à la cible, selon les règles de l’onglet Poids.</p></div></div>
  <div class="card"><h2>Rangs</h2><table class="rank-table"><thead><tr><th>Rang</th><th>XP</th><th>Semaines validées</th></tr></thead><tbody>${C.RANKS.map(r=>`<tr class="${r.name===score.rank.name?'current':''}"><td>${r.name}${r.name===score.rank.name?' ✓':''}</td><td>${fmt(r.xp)}</td><td>${r.weeks}</td></tr>`).join('')}</tbody></table><p class="notice">Les deux conditions sont nécessaires. Un rang acquis ne redescend jamais, même après un malus ou une correction de données.</p></div>
- <div class="card"><h2>À propos</h2><p class="notice">HYBRIDE · V1.0. Aucun compte, aucune API, aucune publicité. Le code est statique ; les journaux et les FIT restent dans l’appareil.</p><p class="notice">Sur iPhone : ouvrir avec Safari, Partager → Sur l’écran d’accueil. Après installation, ouvrir l’app une première fois avec une connexion.</p></div>`;
+ <div class="card"><h2>À propos</h2><p class="notice">HYBRIDE · V2.0. Compte personnel Supabase, aucune publicité. Le code est statique ; les fichiers FIT sont traités localement, seules les activités validées sont synchronisées.</p><p class="notice">Sur iPhone : ouvrir avec Safari, Partager → Sur l’écran d’accueil. Après installation, ouvrir l’app une première fois avec une connexion.</p></div>`;
 }
 function render(){
  today=C.isoDate();const page={home,strength,run,weight,settings}[tab]||home;
- main.innerHTML=page();document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.tab===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+ main.innerHTML=page();formDirty=false;document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.tab===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
 }
 function showDialog(html){dialog.innerHTML=html;if(!dialog.open)dialog.showModal();}
 function closeDialog(){if(dialog.open)dialog.close();dialog.innerHTML='';}
@@ -144,9 +143,13 @@ document.addEventListener('click',event=>{
  if(a==='cancel-fit'){fitPending=[];render();}
  if(a==='delete-workout'||a==='delete-run'||a==='delete-weight'){const key=a==='delete-workout'?'workouts':a==='delete-run'?'runs':'weights';confirmAction('Supprimer cette entrée ?','Les XP et statistiques seront recalculés. Ton rang acquis reste conservé.',()=>{if(update(s=>s[key]=s[key].filter(x=>x.id!==id)))toast('Entrée supprimée.');});}
  if(a==='export')exportData();
+ if(a==='sync-now')Sync.sync();
+ if(a==='sync-archive')Sync.exportArchive();
+ if(a==='reauth')Sync.reauth();
+ if(a==='logout')Sync.logout();
  if(a==='dialog-close')closeDialog();
 });
-document.addEventListener('input',e=>{if(e.target.closest('#strength-form'))readDraft();});
+document.addEventListener('input',e=>{if(e.target.closest('#strength-form'))readDraft();if(e.target.closest('#run-form,#weight-form,#fit-form'))formDirty=true;});
 document.addEventListener('submit',event=>{
  const form=event.target;if(!['strength-form','run-form','weight-form','fit-form'].includes(form.id))return;event.preventDefault();today=C.isoDate();const fd=new FormData(form);
  if(form.id==='strength-form'){
@@ -196,8 +199,7 @@ document.addEventListener('change',async e=>{
  }
 });
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
-initial();persistRank();render();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){const old=today;today=C.isoDate();persistRank();if(old!==today&&(tab==='home'||tab==='settings'))render();}});
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{state=C.cleanBackup(JSON.parse(e.newValue),C.isoDate());if(tab==='home'||tab==='settings')render();else toast('Données modifiées dans un autre onglet.');}catch{}}});
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if(tab==='settings')render();}).catch(()=>{});}
+Sync.init({start:initial,state:next=>{state=next;today=C.isoDate();if(!dialog.open&&!formDirty&&!(tab==='strength'&&draft)&&!document.activeElement?.closest?.('#run-form,#weight-form,#fit-form'))render();},lock:()=>{state=null;draft=null;runEdit=null;fitPending=[];closeDialog();main.innerHTML='';}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state){const old=today;today=C.isoDate();persistRank();if(old!==today&&(tab==='home'||tab==='settings'))render();}});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if(state&&tab==='settings')render();}).catch(()=>{});}
 })();

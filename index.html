@@ -11,14 +11,25 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=2">
 <script defer src="./core.js"></script>
 <script defer src="./fit.js"></script>
-<script defer src="./app.js"></script>
+<script defer src="./vendor/supabase.js?v=2"></script>
+<script defer src="./sync-merge.js?v=2"></script>
+<script defer src="./sync.js?v=2"></script>
+<script defer src="./app.js?v=2"></script>
 </head>
 <body>
-<div id="app">
+<section id="login-gate" class="login-gate">
+ <div class="card login-card"><div class="brand"><div class="sigil" aria-hidden="true">H</div><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">JOURNAL PERSONNEL</span></div></div>
+ <h1>Connexion privée</h1><p class="page-sub">Retrouve ta progression sur tous tes appareils.</p>
+ <form id="login-form"><label class="field"><span>Adresse e-mail</span><input name="email" type="email" autocomplete="username" required></label><label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label><button class="primary block" type="submit">Me connecter</button></form>
+ <p class="notice" id="login-message" role="status">Vérification de la session…</p>
+ </div>
+</section>
+<div id="app" hidden>
 <header class="topbar"><div class="brand"><div class="sigil" aria-hidden="true">H</div><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">SYSTÈME D’ENTRAÎNEMENT</span></div></div><button class="settings-btn" type="button" data-action="settings" aria-label="Réglages et sauvegarde">⚙</button></header>
+<div class="sync-strip"><button type="button" id="sync-status" data-kind="pending" aria-live="polite">Synchronisation…</button></div>
 <main id="main" tabindex="-1"><p>Chargement…</p></main>
 <nav class="nav" aria-label="Navigation principale">
 <button data-tab="home" class="active"><span aria-hidden="true">◈</span>Accueil</button>
@@ -29,5 +40,6 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dialog"></dialog>
-<noscript>Cette application nécessite JavaScript, mais n’utilise aucun serveur.</noscript>
+<dialog id="sync-dialog"><h2>Conflit de synchronisation</h2><p>Une même entrée a changé sur deux appareils. Choisis la version à conserver. Les modifications indépendantes seront fusionnées.</p><div class="footer-buttons"><button class="secondary block" id="sync-export">Exporter les deux journaux</button><button class="secondary block" id="sync-close">Décider plus tard</button></div><form id="sync-conflicts"></form></dialog>
+<noscript>Cette application nécessite JavaScript.</noscript>
 </body></html>

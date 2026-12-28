@@ -1,0 +1,81 @@
+/* Local browser integration: real SDK, mocked Supabase HTTP responses. */
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),C=require('../core.js');
+const root=path.join(__dirname,'..'),uid='12345678-1234-4234-8234-123456789abc';
+const base64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+const user={id:uid,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()};
+const token=base64({alg:'HS256',typ:'JWT'})+'.'+base64({sub:uid,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock';
+const session={access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh',user};
+let remote=null;
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}const ext=path.extname(f);res.setHeader('content-type',ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.html'?'text/html':ext==='.png'?'image/png':'application/json');res.end(fs.readFileSync(f));});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+ try{
+  async function device(legacy){
+   const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow'});
+   await ctx.route('https://kmxjoksepfifchopocfn.supabase.co/**',async route=>{
+    const req=route.request(),u=new URL(req.url()),method=req.method();
+    const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+    if(u.pathname==='/auth/v1/token')return respond(session);
+    if(u.pathname==='/auth/v1/logout')return respond({},200);
+    if(u.pathname==='/rest/v1/hybride_journal'){
+     if(method==='GET')return respond(remote?[remote]:[]);
+     if(method==='POST'){if(remote)return respond({code:'23505',message:'duplicate'},409);remote={journal:req.postDataJSON().journal,revision:1,updated_at:new Date().toISOString()};return respond(remote,201);}
+     if(method==='PATCH'){const rev=Number(u.searchParams.get('revision').slice(3));if(!remote||rev!==remote.revision)return respond([]);remote={journal:req.postDataJSON().journal,revision:remote.revision+1,updated_at:new Date().toISOString()};return respond([remote]);}
+    }
+    return respond({});
+   });
+   const page=await ctx.newPage();page.on('pageerror',e=>console.error('PAGE ERROR',e));
+   if(legacy)await page.addInitScript(s=>{if(!localStorage.getItem('hybride-journal-v1'))localStorage.setItem('hybride-journal-v1',JSON.stringify(s));},legacy);
+   await page.goto(url);await page.locator('#login-form input[name=email]').fill('test@example.invalid');await page.locator('#login-form input[name=password]').fill('mock-password');await page.getByRole('button',{name:'Me connecter'}).click();
+   await page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok',{},{timeout:20000});
+   return {page,ctx};
+  }
+  const today=C.isoDate(),legacy=C.fresh(today);legacy.weights.push({id:'v1-weight',date:today,kg:60});
+  const a=await device(legacy);assert.equal(remote.journal.weights.length,1);
+  assert.match(await a.page.locator('#main').innerText(),/60 kg/);
+  const b=await device();assert.match(await b.page.locator('#main').innerText(),/60 kg/);
+  await a.page.locator('[data-action=quest]').first().click();await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert.equal(Object.values(remote.journal.quests)[0].length,1);
+  await b.page.locator('#sync-status').click();await b.page.waitForFunction(()=>document.querySelectorAll('.quest.completed').length===1);
+  await a.ctx.setOffline(true);await a.page.locator('[data-action=pause]').click();await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='pending');
+  await b.page.locator('[data-action=quest]').nth(1).click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  await a.ctx.setOffline(false);await a.page.locator('#sync-status').click();await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert.equal(remote.journal.pauses.length,1);assert.equal(Object.values(remote.journal.quests)[0].length,2);
+  await a.page.reload();await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert.equal(await a.page.locator('.quest.completed').count(),2);
+  await b.page.locator('#sync-status').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  // Two independent edits to the same weight entry: no silent overwrite.
+  await a.page.locator('.nav [data-tab=weight]').click();
+  await b.page.locator('.nav [data-tab=weight]').click();
+  await a.ctx.setOffline(true);
+  await a.page.locator('#weight-form input[name=kg]').fill('61');
+  await a.page.locator('#weight-form button[type=submit]').click();
+  await a.page.locator('#confirm-btn').click();
+  await b.page.locator('#weight-form input[name=kg]').fill('62');
+  await b.page.locator('#weight-form button[type=submit]').click();
+  await b.page.locator('#confirm-btn').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(remote.journal.weights[0].kg,62);
+  await a.ctx.setOffline(false);
+  await a.page.locator('#sync-status').click();
+  await a.page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Conflit'));
+  if(!await a.page.locator('#sync-dialog').isVisible())await a.page.locator('#sync-status').click();
+  await a.page.locator('#sync-conflicts input[value=local]').check();
+  await a.page.locator('#sync-conflicts button[type=submit]').click();
+  await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(remote.journal.weights[0].kg,61);
+  // Wipe all browser data by opening a new context and recover from cloud.
+  const c=await device();assert.match(await c.page.locator('#main').innerText(),/61 kg/);
+  await c.page.evaluate(()=>navigator.serviceWorker.ready);
+  await c.page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+  await c.ctx.setOffline(true);
+  await c.page.reload();
+  await c.page.locator('#app').waitFor({state:'visible'});
+  assert.match(await c.page.locator('#main').innerText(),/61 kg/);
+  await c.ctx.setOffline(false);
+  await b.page.locator('#sync-status').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  await b.page.locator('[data-action=settings]').click();await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
+  assert.equal(await b.page.locator('#app').isVisible(),false);
+  console.log('Navigateur : connexion, import V1, deux appareils, hors ligne/reconnexion, rechargement, conflit, récupération après effacement, cache hors ligne et déconnexion OK');
+ }finally{await browser.close();server.close();}
+})().catch(err=>{console.error(err);server.close();process.exitCode=1;});

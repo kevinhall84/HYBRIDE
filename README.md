@@ -1,46 +1,24 @@
-# HYBRIDE — Journal sportif (V1.0.0)
+# HYBRIDE — Journal sportif (V2.0.0)
 
-PWA personnelle en français, conçue pour un iPhone. Interface sombre originale, inspirée de la progression par rangs des RPG et animés, sans ressources graphiques externes. Aucun serveur d'application, aucun compte, aucune API, aucune dépendance JavaScript d'exécution.
+PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP et le format JSON de la V1 sont conservés.
 
-## 1. Mise en ligne sur GitHub Pages (gratuite)
+## Connexion et migration
 
-1. Décompresser l'archive.
-2. Sur https://github.com, créer un dépôt public, par exemple `hybride`, depuis **New repository**. GitHub Pages est disponible sur les dépôts publics avec l'offre Free.
-3. Dans le dépôt, cliquer sur **Add file → Upload files**. Importer le **contenu du dossier** décompressé, et non le dossier parent. `index.html` doit être à la racine du dépôt. Conserver intégralement le dossier `icons` et les chemins relatifs. Le dossier `tests` et le README sont facultatifs pour la mise en ligne. Il n'y a pas de build.
-4. Si l'interface d'import masque le fichier caché `.nojekyll`, ajouter un fichier vide de ce nom via **Add file → Create new file**.
-5. Valider le commit dans la branche `main`.
-6. Ouvrir **Settings → Pages**, puis sous **Build and deployment**, choisir **Deploy from a branch**. Sélectionner la branche `main` et le dossier `/(root)`. Sauvegarder.
-7. Attendre la publication. Le lien affiché par GitHub ressemble à `https://TON-PSEUDO.github.io/hybride/`.
-8. Vérifier que le site s'ouvre en HTTPS. Ne pas publier de sauvegarde JSON, de FIT ni de données personnelles dans le dépôt !
+1. Ouvrir https://kevinhall84.github.io/HYBRIDE/ dans Safari ou un navigateur PC.
+2. Se connecter avec le compte personnel créé dans Authentication → Users du projet Supabase HYBRIDE (pas le compte GitHub ni le mot de passe de la base).
+3. La première ouverture reprend automatiquement les journaux V1 présents dans le stockage de cet appareil. Si un journal existe déjà à distance, les entrées indépendantes sont fusionnées. En cas de même entrée divergente, choisir explicitement une version ; les deux journaux peuvent être exportés.
+4. Attendre « Synchronisé » avant de nettoyer les données du navigateur. Sur l'autre appareil, ouvrir le même lien et se connecter avec le même compte.
+5. Sur iPhone : Safari → Partager → Sur l'écran d'accueil. Une première ouverture en ligne est nécessaire pour préparer le cache hors connexion.
 
-Documentation officielle : https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+## Confidentialité et fonctionnement
 
-Si tu utilises Git en local, tu peux aussi créer un dépôt vide sur GitHub puis, dans le dossier contenant index.html :
-
-```bash
-git init
-git add .
-git commit -m "Initialisation HYBRIDE V1"
-git branch -M main
-git remote add origin https://github.com/TON-PSEUDO/hybride.git
-git push -u origin main
-```
-
-Ne pas utiliser ces commandes dans un autre dépôt existant sans vérifier le répertoire courant.
-
-## 2. Installation et vérification sur iPhone
-
-1. Ouvrir le lien GitHub Pages dans Safari.
-2. Utiliser **Partager → Sur l'écran d'accueil** (le libellé peut varier selon la version iOS), confirmer l'ajout.
-3. Ouvrir HYBRIDE depuis l'icône, avec une connexion, pour initialiser son stockage et son cache.
-4. Vérifier dans Réglages que l'application indique « Application hors ligne préparée ».
-5. Activer le mode avion, fermer puis rouvrir l'application. Vérifier les quatre onglets, saisir une pesée ou une séance de test.
-6. Fermer puis rouvrir l'application, contrôler que la saisie est toujours présente. Supprimer l'entrée de test si nécessaire.
-7. Exporter une sauvegarde JSON depuis Réglages et conserver le fichier dans l'app Fichiers. Restaurer cette sauvegarde si tu veux vérifier l'import.
-
-Le téléchargement peut passer par l'interface de téléchargement ou de partage Safari selon iOS. Ouvrir l'app depuis son icône pour utiliser la même instance de stockage au quotidien. Une ouverture dans un autre navigateur, un autre profil ou une autre origine n'accède pas nécessairement aux mêmes données.
-
-**Confidentialité :** le site et le code sont publics sur GitHub Pages, mais ton journal et les FIT sont traités localement. Le stockage de l'application n'est pas chiffré par elle et n'est pas un substitut à une sauvegarde. La suppression des données Safari, un changement d'appareil, une réinstallation ou les politiques de stockage iOS peuvent effacer les données. Le JSON exporté contient tes données sportives : garde-le privé.
+- La page et le code restent publics. Les données validées ne sont pas publiées sur GitHub. Les fichiers FIT entiers restent sur l'appareil.
+- Supabase Auth par adresse e-mail et mot de passe. Inscriptions publiques et anonymes désactivées dans le tableau de bord. RLS et privilèges SQL limitent lecture, création et modification au seul compte initial confirmé. Aucune clé secrète dans le code ; la clé publishable n'accorde pas les droits de ce compte.
+- La sauvegarde distante est un document JSON versionné par le serveur. Mise à jour conditionnelle par révision pour empêcher l'écrasement concurrent, fusion à trois voies par activité, date de pesée, quête et pause. Les rangs acquis ne diminuent pas. Les imports FIT sont dédoublonnés par identifiant FIT. Un conflit non résolu bloque les nouvelles écritures locales ; les deux versions sont exportables et la dernière résolution reste archivée localement.
+- Sauvegarde locale puis synchronisation après les changements, à la réouverture, au retour en ligne, toutes les 20 secondes en utilisation et via le bouton de synchronisation. Les données non synchronisées peuvent être perdues lors d'un effacement du stockage. Le mode hors ligne requiert une session précédemment ouverte sur cet appareil. Le cache local, y compris les anciens journaux V1 et les archives de conflits, n'est pas chiffré par HYBRIDE ; ne pas utiliser sur un appareil partagé non sécurisé.
+- Les brouillons musculation non validés restent locaux. L'export/import JSON reste disponible ; restaurer un JSON remplace volontairement le journal après confirmation. Les données V1 originales sont conservées sur l'appareil et migrées une seule fois.
+- La date de départ la plus ancienne et le rang maximal sont conservés lors d'une fusion initiale. Sans historique commun entre deux journaux V1, une absence d'entrée ne peut pas être distinguée d'une suppression antérieure ; vérifier la fusion initiale.
+- Supabase Free et GitHub Pages : aucun service payant ajouté. Le forfait gratuit peut être suspendu pour inactivité ou évoluer ; garder des exports JSON.
 
 ## 3. Utilisation
 
@@ -85,31 +63,11 @@ Le parseur FIT autonome lit les messages Session de course à pied (sport runnin
 
 Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pesée seule. Décision V1 : +30 XP à chaque palier de +0,5 kg par rapport à la première pesée jusqu'à 65 kg. Pour confirmer, il faut deux pesées atteignant ce palier séparées d'au moins 7 jours, sans pesée intermédiaire sous le palier. Chaque palier est compté une seule fois dans le journal ; les corrections du journal recalculent les paliers. Cela ne constitue pas un objectif de prise de poids hebdomadaire : privilégier une progression graduelle et la santé.
 
-## 4. Fichiers
+## Développement
 
-- `index.html` : structure, métadonnées et navigation.
-- `styles.css` : interface mobile, zones sûres iPhone, mode sombre.
-- `app.js` : interactions, formulaires, stockage local, historique, import/export.
-- `core.js` : règles pures et validateur de sauvegarde.
-- `fit.js` : lecteur FIT autonome.
-- `manifest.webmanifest`, `sw.js`, `icons/` : installation et ressources hors ligne.
-- `.nojekyll` : publication statique sans Jekyll.
-- `tests/` : tests unitaires et simulations.
-
-Pour tester sur un PC, ouvrir un terminal dans ce dossier puis exécuter `python -m http.server 8000` (ou `py -m http.server 8000` sous Windows), et ouvrir http://localhost:8000. Un double-clic sur index.html ne permet pas de tester correctement l'installation PWA et le service worker.
-
-Pour modifier les fichiers lors d'une nouvelle version, conserver la clé de stockage et le format du JSON ou prévoir une migration ; incrémenter aussi la constante CACHE dans sw.js pour rafraîchir le cache de ressources. Exporter une sauvegarde avant les mises à jour importantes.
-
-## 5. Tests effectués et limites
-
-Les tests s'exécutent avec Node.js, sans dépendance d'exécution à installer :
-
-```bash
-node tests/core.test.cjs
-node tests/ui.test.cjs
-node tests/sw.test.cjs
-```
-
-Tests passés : calcul des XP, plafond d'activités, rangs et maintien du rang, semaines avec/sans pause, rotation de quêtes, bonus de poids, validation de sauvegarde, FIT synthétiques avec plusieurs architectures et types de message, rendu des écrans et saisies utilisant un DOM simulé, ressources de cache et fallback offline simulé.
-
-Limites : pas de véritable fichier d'activité Garmin Connect fourni pour vérifier la compatibilité avec ton modèle de montre, pas de test sur un iPhone réel, pas de navigateur utilisable dans l'environnement de création pour effectuer un test visuel ou valider le cycle complet d'installation PWA. La vérification pratique de l'étape 2 constitue donc la dernière recette.
+- Fichiers statiques, pas de build requis. `core.js` et `fit.js` inchangés.
+- `sync-merge.js` : fusion pure ; `sync.js` : authentification et synchronisation.
+- `supabase/schema.sql` : schéma appliqué sur le projet existant (installe uniquement sur un projet neuf ayant un seul compte confirmé).
+- SDK Supabase 2.121.0 épinglé, bundle distribué localement dans `vendor/` (licence incluse). Pour le régénérer : `npm ci`, puis copier `node_modules/@supabase/supabase-js/dist/umd/supabase.js` dans `vendor/`.
+- Lancer `npm ci`, `npx playwright install chromium`, puis `npm test`. Le test navigateur utilise des réponses Supabase simulées ; le test RLS de production est réalisé séparément avec des transactions annulées.
+- Lancer un serveur statique local : `python -m http.server 8000`. Ne pas ouvrir index.html directement.

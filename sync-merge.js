@@ -1,0 +1,44 @@
+/* HYBRIDE V2 — three-way merge. No network or storage. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridMerge=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+'use strict';
+const clone=x=>JSON.parse(JSON.stringify(x));
+function stable(v){if(v===undefined)return 'undefined';if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(stable).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';}
+const equal=(a,b)=>stable(a)===stable(b);
+const order=['D','C','B','A','S'];
+const rank=(a,b)=>order[Math.max(order.indexOf(a),order.indexOf(b),0)];
+function entries(s){
+ const m=new Map();if(!s)return m;
+ for(const x of s.workouts)m.set('muscu:'+x.id,x);
+ for(const x of s.runs)m.set('course:'+(x.fitKey?'fit:'+x.fitKey:'id:'+x.id),x);
+ for(const x of s.weights)m.set('poids:'+x.date,x);
+ for(const [w,arr] of Object.entries(s.quests))for(const q of arr)m.set('quête:'+w+':'+q,true);
+ for(const w of s.pauses)m.set('pause:'+w,true);
+ return m;
+}
+function equivalent(k,a,b){
+ if(a&&b&&typeof a==='object'&&typeof b==='object'&&(k.startsWith('poids:')||k.startsWith('course:fit:'))){
+  const {id:ia,...aa}=a,{id:ib,...bb}=b;return equal(aa,bb);
+ }return equal(a,b);
+}
+function merge(base,local,remote,choices={}){
+ const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
+ const out={version:1,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
+  const b=B.get(k),l=L.get(k),r=R.get(k);let v;
+  if(equivalent(k,l,r))v=r??l;
+  else if(equivalent(k,l,b))v=r;
+  else if(equivalent(k,r,b))v=l;
+  else if(Object.hasOwn(choices,k))v=choices[k]==='remote'?r:l;
+  else{conflicts.push({key:k,local:l,remote:r});v=l;}
+  if(v===undefined)continue;
+  if(k.startsWith('muscu:'))out.workouts.push(clone(v));
+  else if(k.startsWith('course:'))out.runs.push(clone(v));
+  else if(k.startsWith('poids:'))out.weights.push(clone(v));
+  else if(k.startsWith('quête:')){const [,w,q]=k.split(':');(out.quests[w]??=[]).push(q);}
+  else if(k.startsWith('pause:'))out.pauses.push(k.slice(6));
+ }
+ return {journal:out,conflicts};
+}
+function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal([...entries(a)].sort(),[...entries(b)].sort());}
+return {merge,sameJournal};
+});

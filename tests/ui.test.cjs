@@ -6,7 +6,7 @@ const mockNode=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},t
 const main=mockNode(),toast=mockNode(),dialog={...mockNode(),open:false,showModal(){this.open=true},close(){this.open=false}},confirm=mockNode();
 let form=null;
 const doc={querySelector(q){return {'#main':main,'#toast':toast,'#dialog':dialog,'#confirm-btn':confirm,'#strength-form':form}[q]||null;},querySelectorAll(){return []},addEventListener(n,fn){listeners[n]=fn},createElement(){return mockNode()},body:mockNode()};
-const context={window:{HybridCore:C,HybridFit:F,scrollTo(){},addEventListener(n,fn){winListeners[n]=fn}},document:doc,navigator:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>0,clearTimeout(){},FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]??null}},console,Blob,URL};
+const context={window:{HybridCore:C,HybridFit:F,HybridSync:{init(cb){cb.start(C.fresh(), 'test',false)},setLocal(s){store.set('hybride-journal-v2:test',JSON.stringify(s))},draftKey(){return 'hybride-draft-v2:test'}},scrollTo(){},addEventListener(n,fn){winListeners[n]=fn}},document:doc,navigator:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>0,clearTimeout(){},FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]??null}},console,Blob,URL};
 vm.runInNewContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
 const click=(dataset)=>listeners.click({target:{closest:()=>({dataset})}});
 const submit=(id,data,elements={})=>{form={id,data,elements};listeners.submit({target:form,preventDefault(){}});form=null;};
@@ -25,6 +25,6 @@ click({tab:'run'});assert.match(main.innerHTML,/Importer un FIT Garmin/);
 submit('run-form',{date:C.isoDate(),distance:5,hours:0,minutes:30,seconds:0,rpe:5,note:'Test'});assert.match(main.innerHTML,/5 km · 30 min/);
 click({tab:'weight'});submit('weight-form',{date:C.isoDate(),kg:60.5});assert.match(main.innerHTML,/60,5/);
 click({tab:'home'});assert.match(main.innerHTML,/230 <small>XP/);
-const stored=JSON.parse(store.get('hybride-journal-v1'));assert.equal(stored.workouts.length,1);assert.equal(stored.runs.length,1);assert.equal(stored.weights.length,1);
+const stored=JSON.parse(store.get('hybride-journal-v2:test'));assert.equal(stored.workouts.length,1);assert.equal(stored.runs.length,1);assert.equal(stored.weights.length,1);
 click({action:'settings'});assert.match(main.innerHTML,/Sauvegarde JSON/);assert.match(main.innerHTML,/20\s000/);
 console.log('Smoke tests de rendu et formulaires (DOM simulé) : OK');

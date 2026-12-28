@@ -23,7 +23,7 @@ s.rank=score.rank.name;score=C.calculate(s,'2028-01-03');assert.equal(score.rank
 s=C.fresh(mon);addValid(s,mon,1);assert.equal(C.calculate(s,sun).validated,0);assert.equal(C.calculate(s,sun).xp,200);
 s.weights=[{id:'p0',date:mon,kg:60},{id:'p1',date:next,kg:60.5},{id:'p2',date:'2027-01-11',kg:60.7}];assert.equal(C.weightBonus(s.weights).xp,30);assert.equal(C.weightBonus(s.weights.slice(0,2)).xp,0);
 s.weights.push({id:'p3',date:'2027-01-18',kg:61.1},{id:'p4',date:'2027-01-25',kg:61});assert.equal(C.weightBonus(s.weights).xp,60);
-assert.deepEqual(C.cleanBackup(s,'2027-01-25'),s);assert.throws(()=>C.cleanBackup({...s,version:99},'2027-01-25'));
+s=C.cleanBackup(s,'2027-01-25');assert.deepEqual(C.cleanBackup(s,'2027-01-25'),s);assert.throws(()=>C.cleanBackup({...s,version:99},'2027-01-25'));
 assert.throws(()=>C.cleanBackup({...s,runs:[{...s.runs[0],distance:-1}]},'2027-01-25'));
 assert.equal(C.fmtPace(1800,5),'6:00 /km');
 assert(!C.validDate('2026-02-31',sun));

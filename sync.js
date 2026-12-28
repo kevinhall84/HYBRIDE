@@ -32,7 +32,7 @@ function setLocal(journal){
  write({...env,local:valid(journal),legacy:true});changed=true;status('En attente de synchronisation','pending');schedule(300);
 }
 function schedule(delay=0){clearTimeout(scheduled);scheduled=setTimeout(sync,delay);}
-function cleanRemote(row){if(!row)return null;return {...row,journal:valid(row.journal)};}
+function cleanRemote(row){if(!row)return null;return {...row,format:row.journal.version,journal:valid(row.journal)};}
 function checked(result){if(result.error)throw result.error;return result.data;}
 function dirty(){return !env?.base||!M.sameJournal(env.local,env.base);}
 function timeLabel(t){return t?new Date(t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'jamais';}
@@ -61,7 +61,7 @@ async function sync(){
     next=result.journal;
    }
    next=valid(next);next.rank=C.calculate(next).rank.name;
-   if(M.sameJournal(next,row.journal)){finish(next,row);return;}
+   if(row.format===C.VERSION&&M.sameJournal(next,row.journal)){finish(next,row);return;}
    const saved=cleanRemote(checked(await db.from(table).update({journal:next}).eq('user_id',account).eq('revision',row.revision).select('journal,revision,updated_at').maybeSingle()));
    if(g!==generation)return;
    if(!saved||raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
@@ -78,6 +78,19 @@ async function sync(){
  }catch(e){if(g===generation){status('Non synchronisé · réessayer','error');console.warn('HYBRIDE sync:',e.code||e.message);}}
  finally{busy=false;if(changed&&uid)schedule(600);}
 }
+async function history(){
+ if(!uid||!navigator.onLine)throw Error('Connexion requise pour consulter les sauvegardes.');
+ const g=generation,account=uid;const rows=checked(await db.from('hybride_journal_history').select('revision,updated_at').eq('user_id',account).order('revision',{ascending:false}).limit(65));
+ if(g!==generation)throw Error('Session terminée.');return rows||[];
+}
+async function loadHistory(revision){
+ if(!uid||!navigator.onLine)throw Error('Connexion requise.');
+ if(busy||dirty()||conflict)throw Error('Synchronise tes modifications avant de restaurer une sauvegarde.');
+ const g=generation,account=uid;const row=checked(await db.from('hybride_journal_history').select('journal').eq('user_id',account).eq('revision',revision).single());
+ if(g!==generation)throw Error('Session terminée.');return valid(row.journal);
+}
+function lastExport(){try{return localStorage.getItem('hybride-export-v21:'+uid);}catch{return null;}}
+function markExport(){try{localStorage.setItem('hybride-export-v21:'+uid,C.isoDate());}catch{}}
 function jsonExport(value,name){
  const u=window.URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>window.URL.revokeObjectURL(u),2000);
 }
@@ -144,5 +157,5 @@ async function logout(){
 }
 function exportArchive(){if(env?.archive){jsonExport(env.archive.local,'hybride-conflit-local.json');jsonExport(env.archive.remote,'hybride-conflit-distant.json');}else status('Aucun conflit archivé sur cet appareil','ok');}
 function reauth(){localStorage.removeItem(ACTIVE);lock('Reconnecte-toi. Les modifications locales sont conservées.');}
-window.HybridSync={init,setLocal,logout,sync,exportArchive,reauth,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+window.HybridSync={init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

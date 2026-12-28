@@ -22,7 +22,7 @@ function equivalent(k,a,b){
 }
 function merge(base,local,remote,choices={}){
  const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
- const out={version:1,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ const out={version:2,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
  for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
   const b=B.get(k),l=L.get(k),r=R.get(k);let v;
   if(equivalent(k,l,r))v=r??l;
@@ -37,8 +37,13 @@ function merge(base,local,remote,choices={}){
   else if(k.startsWith('quête:')){const [,w,q]=k.split(':');(out.quests[w]??=[]).push(q);}
   else if(k.startsWith('pause:'))out.pauses.push(k.slice(6));
  }
+ // Achievements are monotonic: never discard a previously awarded step.
+ const baselines=[base?.weightBaseline,local.weightBaseline,remote.weightBaseline].filter(Boolean);
+ out.weightBaseline=base?.weightBaseline||baselines.sort((a,b)=>a.date.localeCompare(b.date)||a.kg-b.kg)[0]||null;
+ const awards=new Map();for(const a of [...(base?.weightAwards||[]),...(local.weightAwards||[]),...(remote.weightAwards||[])])if(!awards.has(a.step)||awards.get(a.step).date>a.date)awards.set(a.step,a);
+ out.weightAwards=[...awards.values()].sort((a,b)=>a.step-b.step);
  return {journal:out,conflicts};
 }
-function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal([...entries(a)].sort(),[...entries(b)].sort());}
+function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal(a.weightBaseline??null,b.weightBaseline??null)&&equal(a.weightAwards??[],b.weightAwards??[])&&equal([...entries(a)].sort(),[...entries(b)].sort());}
 return {merge,sameJournal};
 });

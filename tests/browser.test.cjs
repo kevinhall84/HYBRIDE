@@ -6,7 +6,7 @@ const base64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()};
 const token=base64({alg:'HS256',typ:'JWT'})+'.'+base64({sub:uid,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock';
 const session={access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh',user};
-let remote=null;
+let remote=null,history=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}const ext=path.extname(f);res.setHeader('content-type',ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.html'?'text/html':ext==='.png'?'image/png':'application/json');res.end(fs.readFileSync(f));});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
@@ -19,10 +19,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
     const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
     if(u.pathname==='/auth/v1/token')return respond(session);
     if(u.pathname==='/auth/v1/logout')return respond({},200);
+    if(u.pathname==='/rest/v1/hybride_journal_history'){if(u.searchParams.has('revision'))return respond(history.find(x=>x.revision===Number(u.searchParams.get('revision').slice(3))));return respond([...history].reverse().map(({revision,updated_at})=>({revision,updated_at})));}
     if(u.pathname==='/rest/v1/hybride_journal'){
      if(method==='GET')return respond(remote?[remote]:[]);
-     if(method==='POST'){if(remote)return respond({code:'23505',message:'duplicate'},409);remote={journal:req.postDataJSON().journal,revision:1,updated_at:new Date().toISOString()};return respond(remote,201);}
-     if(method==='PATCH'){const rev=Number(u.searchParams.get('revision').slice(3));if(!remote||rev!==remote.revision)return respond([]);remote={journal:req.postDataJSON().journal,revision:remote.revision+1,updated_at:new Date().toISOString()};return respond([remote]);}
+     if(method==='POST'){if(remote)return respond({code:'23505',message:'duplicate'},409);remote={journal:req.postDataJSON().journal,revision:1,updated_at:new Date().toISOString()};history.push(JSON.parse(JSON.stringify(remote)));return respond(remote,201);}
+     if(method==='PATCH'){const rev=Number(u.searchParams.get('revision').slice(3));if(!remote||rev!==remote.revision)return respond([]);remote={journal:req.postDataJSON().journal,revision:remote.revision+1,updated_at:new Date().toISOString()};history.push(JSON.parse(JSON.stringify(remote)));return respond([remote]);}
     }
     return respond({});
    });
@@ -32,7 +33,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    await page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok',{},{timeout:20000});
    return {page,ctx};
   }
-  const today=C.isoDate(),legacy=C.fresh(today);legacy.weights.push({id:'v1-weight',date:today,kg:60});
+  const today=C.isoDate(),legacy={...C.fresh(today),version:1};legacy.weights.push({id:'v1-weight',date:today,kg:60});
   const a=await device(legacy);assert.equal(remote.journal.weights.length,1);
   assert.match(await a.page.locator('#main').innerText(),/60 kg/);
   const b=await device();assert.match(await b.page.locator('#main').innerText(),/60 kg/);
@@ -74,7 +75,21 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await c.ctx.setOffline(false);
   await b.page.locator('#sync-status').click();
   await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
-  await b.page.locator('[data-action=settings]').click();await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
+  await b.page.locator('.nav [data-tab=home]').click();await b.page.locator('[data-action=pause-periods]').click();
+  await b.page.locator('#pause-form input[name=start]').fill(C.addDays(today,7));
+  await b.page.locator('#pause-form input[name=end]').fill(C.addDays(today,14));
+  await b.page.locator('#pause-form button[type=submit]').click();
+  await b.page.locator('#dialog [data-action=dialog-close]').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert(remote.journal.pauses.includes(C.weekOf(C.addDays(today,14))));
+  await b.page.locator('[data-action=settings]').click();
+  await b.page.locator('[data-action=history]').click();
+  await b.page.locator('#dialog [data-action=history-preview]').last().click();
+  await b.page.locator('#restore-history').waitFor({state:'visible'});
+  await b.page.locator('#restore-history').click();await b.page.locator('#confirm-btn').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(remote.journal.quests[C.weekOf(today)]?.length||0,0);
+  await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
   assert.equal(await b.page.locator('#app').isVisible(),false);
   console.log('Navigateur : connexion, import V1, deux appareils, hors ligne/reconnexion, rechargement, conflit, récupération après effacement, cache hors ligne et déconnexion OK');
  }finally{await browser.close();server.close();}

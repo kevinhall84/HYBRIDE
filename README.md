@@ -1,6 +1,6 @@
-# HYBRIDE — Journal sportif (V2.0.0)
+# HYBRIDE — Journal sportif (V2.1.0)
 
-PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP et le format JSON de la V1 sont conservés.
+PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 2.
 
 ## Connexion et migration
 
@@ -19,6 +19,14 @@ PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Sup
 - Les brouillons musculation non validés restent locaux. L'export/import JSON reste disponible ; restaurer un JSON remplace volontairement le journal après confirmation. Les données V1 originales sont conservées sur l'appareil et migrées une seule fois.
 - La date de départ la plus ancienne et le rang maximal sont conservés lors d'une fusion initiale. Sans historique commun entre deux journaux V1, une absence d'entrée ne peut pas être distinguée d'une suppression antérieure ; vérifier la fusion initiale.
 - Supabase Free et GitHub Pages : aucun service payant ajouté. Le forfait gratuit peut être suspendu pour inactivité ou évoluer ; garder des exports JSON.
+
+## Nouveautés V2.1
+
+- **Musculation :** suggestion de répétitions ou de charge sur la base des séries précédentes. Une augmentation n'est proposée qu'après deux séances complètes au haut de la fourchette, à charge identique, et reste conditionnée à la technique et aux répétitions en réserve. Les suggestions ne sont jamais enregistrées comme performances.
+- **Poids :** moyenne des sept derniers jours affichée à partir de trois pesées. Un palier de +0,5 kg est attribué lorsque deux moyennes admissibles, espacées d'au moins sept jours, atteignent le palier. On conserve les XP attribués, y compris les paliers V1/V2.0 ; le poids initial et le rang acquis sont conservés.
+- **Pauses :** une période de dates neutralise le malus des semaines touchées, passées ou futures. Elle ne modifie pas les séances ni les XP gagnés. Les semaines de pause sont synchronisées individuellement.
+- **Sauvegardes automatiques :** Supabase archive chaque révision réellement enregistrée. Conservation des 20 révisions les plus récentes plus la dernière révision par jour sur 30 jours, sous un plafond de 40 Mio de données JSON mesurées (la dernière est toujours conservée). L'historique est en lecture seule côté client et accessible uniquement à son propriétaire. Dans Réglages, consulter, exporter ou restaurer une version ; la restauration ajoute une révision et conserve les acquis. Un rappel dans l'accueil apparaît lorsqu'aucun export local n'a été effectué depuis 30 jours. Les archives ne remplacent pas un export indépendant.
+- **Migration :** après la première écriture au format 2, le serveur interdit les écritures au format 1 pour éviter qu'un ancien onglet efface les nouveaux champs. Recharger tous les appareils en ligne ; les données locales en attente restent conservées.
 
 ## 3. Utilisation
 
@@ -61,13 +69,13 @@ Le parseur FIT autonome lit les messages Session de course à pied (sport runnin
 
 ### Poids
 
-Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pesée seule. Décision V1 : +30 XP à chaque palier de +0,5 kg par rapport à la première pesée jusqu'à 65 kg. Pour confirmer, il faut deux pesées atteignant ce palier séparées d'au moins 7 jours, sans pesée intermédiaire sous le palier. Chaque palier est compté une seule fois dans le journal ; les corrections du journal recalculent les paliers. Cela ne constitue pas un objectif de prise de poids hebdomadaire : privilégier une progression graduelle et la santé.
+Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pesée seule. V2.1 : +30 XP à chaque palier de +0,5 kg par rapport au poids de départ, jusqu’à 65 kg. Deux moyennes sur 7 jours, chacune avec au moins 3 pesées et espacées d’au moins 7 jours, doivent atteindre le palier. Les paliers acquis sont conservés. Cela ne constitue pas un objectif de prise de poids hebdomadaire : privilégier une progression graduelle et la santé.
 
 ## Développement
 
-- Fichiers statiques, pas de build requis. `core.js` et `fit.js` inchangés.
+- Fichiers statiques, pas de build requis. `fit.js` inchangé ; `core.js` contient les règles V2.1.
 - `sync-merge.js` : fusion pure ; `sync.js` : authentification et synchronisation.
-- `supabase/schema.sql` : schéma appliqué sur le projet existant (installe uniquement sur un projet neuf ayant un seul compte confirmé).
+- `supabase/schema.sql` : schéma appliqué sur le projet existant (installe uniquement sur un projet neuf ayant un seul compte confirmé). Appliquer ensuite `supabase/v21_history.sql` pour la V2.1.
 - SDK Supabase 2.121.0 épinglé, bundle distribué localement dans `vendor/` (licence incluse). Pour le régénérer : `npm ci`, puis copier `node_modules/@supabase/supabase-js/dist/umd/supabase.js` dans `vendor/`.
 - Lancer `npm ci`, `npx playwright install chromium`, puis `npm test`. Le test navigateur utilise des réponses Supabase simulées ; le test RLS de production est réalisé séparément avec des transactions annulées.
 - Lancer un serveur statique local : `python -m http.server 8000`. Ne pas ouvrir index.html directement.

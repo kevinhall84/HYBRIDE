@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=1, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
+const DAY=86400000, VERSION=2, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -37,8 +37,8 @@ const weekDiff=(a,b)=>(dayNumber(a)-dayNumber(b))/7;
 const validDate=(s,today=isoDate())=>Number.isFinite(dayNumber(s))&&s>='2000-01-01'&&s<=today;
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const questList=week=>{const n=weekDiff(week,'2025-01-06');const order=[0,5,3,7,2,6,1,4];const start=((n*3)%8+8)%8;return [0,1,2].map(i=>QUESTS[order[(start+i)%8]]);};
-function fresh(today=isoDate()){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D'};}
-function weightBonus(weights){
+function fresh(today=isoDate()){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[]};}
+function legacyWeightBonus(weights){
  const w=[...weights].sort((a,b)=>a.date.localeCompare(b.date));if(!w.length)return {xp:0,levels:[],baseline:null,awards:[]};
  const baseline=w[0].kg,levels=[],awards=[];
  for(let step=1;baseline+step*.5<=65+1e-8;step++){
@@ -49,15 +49,67 @@ function weightBonus(weights){
  }
  return {xp:levels.length*30,levels,baseline,awards};
 }
+// Two disjoint seven-day windows, each with at least three measurements.
+function rollingWeights(weights,today=isoDate()){
+ const w=[...weights].filter(x=>x.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
+ const points=[];let start=0,sum=0;
+ for(let end=0;end<w.length;end++){
+  sum+=w[end].kg;while(dayNumber(w[end].date)-dayNumber(w[start].date)>6){sum-=w[start].kg;start++;}
+  const count=end-start+1;if(count>=3)points.push({date:w[end].date,kg:sum/count,count});
+ }
+ return points;
+}
+function weightProgress(state,today=isoDate()){
+ const weights=state.weights.filter(x=>x.date<=today).sort((a,b)=>a.date.localeCompare(b.date)),points=rollingWeights(weights,today);
+ const baseline=state.weightBaseline|| (weights[0]?{date:weights[0].date,kg:weights[0].kg}:null);
+ const awards=new Map((state.weightAwards||[]).filter(a=>a.date<=today).map(a=>[a.step,a]));
+ if(baseline)for(let step=1;baseline.kg+step*.5<=65+1e-8;step++){
+  if(awards.has(step))continue;
+  const target=baseline.kg+step*.5;let first=null;
+  for(const p of points){if(p.date<baseline.date||p.kg+1e-8<target)continue;if(!first)first=p;else if(dayNumber(p.date)-dayNumber(first.date)>=7){awards.set(step,{step,date:p.date});break;}}
+ }
+ const earned=[...awards.values()].sort((a,b)=>a.step-b.step);
+ const current=weights.filter(x=>dayNumber(today)-dayNumber(x.date)<=6);
+ const average=current.length>=3?current.reduce((sum,x)=>sum+x.kg,0)/current.length:null;
+ return {baseline:baseline?.kg??null,baselineRecord:baseline,average,count:current.length,points,xp:earned.length*30,earned,awards:earned.map(a=>({...a,target:baseline?+(baseline.kg+.5*a.step).toFixed(2):null,xp:30}))};
+}
+function preserveAchievements(current,incoming){
+ const baseline=current.weightBaseline||incoming.weightBaseline;
+ const map=new Map();for(const a of [...(current.weightAwards||[]),...(incoming.weightAwards||[])])if(!map.has(a.step)||map.get(a.step).date>a.date)map.set(a.step,a);
+ const rank=RANKS[Math.max(RANKS.findIndex(r=>r.name===current.rank),RANKS.findIndex(r=>r.name===incoming.rank),0)].name;
+ return {...incoming,rank,weightBaseline:baseline,weightAwards:[...map.values()].sort((a,b)=>a.step-b.step)};
+}
+function pauseRange(start,end,today=isoDate(),min='2000-01-01'){
+ if(!Number.isFinite(dayNumber(start))||!Number.isFinite(dayNumber(end))||start>end||start<min||end>addDays(today,730)||dayNumber(end)-dayNumber(start)>730)throw Error('Choisis une période valide (maximum deux ans).');
+ const weeks=[];for(let w=weekOf(start);w<=weekOf(end);w=addDays(w,7))weeks.push(w);return weeks;
+}
+function pauseGroups(pauses){
+ const groups=[];for(const w of [...new Set(pauses)].sort()){let g=groups.at(-1);if(g&&addDays(g.last,7)===w)g.last=w;else groups.push({first:w,last:w});}return groups;
+}
+function strengthSuggestion(exercise,history){
+ const [min,max]=exercise.reps.match(/\d+/g).map(Number);
+ const sessions=history.slice(0,2).map(s=>s.exercises[exercise.id]||[]);
+ if(!sessions[0]?.length)return null;
+ const latest=sessions[0],load=latest[0].load;
+ const full=sets=>sets.length>=exercise.sets&&sets.every(s=>s.load===load&&s.reps>=max);
+ if(sessions.length===2&&history[0].date!==history[1].date&&sessions.every(full)){
+  if(exercise.load==='sans charge')return {kind:'control',text:'Fourchette maîtrisée deux fois : garde la charge nulle et améliore le contrôle du mouvement.'};
+  const proposed=load>0?+(load+Math.min(1,Math.floor(load*.1*2)/2)).toFixed(2):null;
+  const target=proposed&&proposed>load?'essaie '+proposed.toLocaleString('fr-FR')+' kg si cet incrément est disponible':'essaie le plus petit incrément disponible, sans forcer';
+  return {kind:'increase',text:'Deux séances au haut de la fourchette. Si technique stable et environ 2 répétitions en réserve : '+target+', vise '+min+' répétitions. Sinon conserve la charge.'};
+ }
+ if(latest.length>=exercise.sets&&latest.every(s=>s.load===load)&&latest.some(s=>s.reps<max))return {kind:'reps',text:'Conserve '+load.toLocaleString('fr-FR')+' kg. Si tu as de la marge, ajoute une répétition sur une série, jusqu’à '+max+'.'};
+ return {kind:'hold',text:'Conserve les repères actuels. Confirme deux séances complètes au haut de la fourchette avant d’augmenter.'};
+}
 function calculate(state,today=isoDate()){
  const current=weekOf(today), map={};
  const get=w=>map[w]||(map[w]={week:w,muscu:0,run:0,quest:0,paused:false,valid:false,raw:0,penalty:0,weight:0,xp:0});
- const pastDates=[state.createdWeek,...state.workouts.map(x=>weekOf(x.date)),...state.runs.map(x=>weekOf(x.date)),...state.weights.map(x=>weekOf(x.date)),...Object.keys(state.quests),...state.pauses].filter(w=>w<=current);
+ const pastDates=[state.createdWeek,...state.workouts.map(x=>weekOf(x.date)),...state.runs.map(x=>weekOf(x.date)),...state.weights.map(x=>weekOf(x.date)),...Object.keys(state.quests),...state.pauses,...(state.weightAwards||[]).map(x=>weekOf(x.date))].filter(w=>w<=current);
  const first=pastDates.sort()[0]||current;
  for(let w=first;w<=current;w=addDays(w,7))get(w);
  state.workouts.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).muscu++);
  state.runs.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).run++);
- const wb=weightBonus(state.weights.filter(x=>x.date<=today));
+ const wb=weightProgress(state,today);
  wb.awards.forEach(x=>get(weekOf(x.date)).weight+=x.xp);
  for(const [w,arr] of Object.entries(state.quests))if(w<=current)get(w).quest=questList(w).filter(q=>arr.includes(q.id)).length;
  state.pauses.filter(w=>w<=current).forEach(w=>get(w).paused=true);
@@ -77,7 +129,7 @@ function fmtDuration(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Mat
 function fmtPace(sec,km){if(!km||!sec)return '—';const v=Math.round(sec/km);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+' /km';}
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||s.version!==VERSION)fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -94,8 +146,19 @@ function cleanBackup(s,today=isoDate()){
  return {id:x.id,date:x.date,distance:x.distance,duration:x.duration,rpe:x.rpe,source:x.source,note:str(x.note,1000)?x.note:'',fitKey:str(x.fitKey,200)?x.fitKey:''};});
  const dates=new Set();const weights=s.weights.map(x=>{item(x);if(!num(x.kg,20,300)||dates.has(x.date))fail('poids ou doublon de date.');dates.add(x.date);return {id:x.id,date:x.date,kg:x.kg};});
  const quests={};for(const [w,a] of Object.entries(s.quests)){if(!validDate(w,today)||weekOf(w)!==w||!Array.isArray(a)||a.some(x=>!questList(w).some(q=>q.id===x)))fail('quêtes.');quests[w]=[...new Set(a)];}
- const pauses=[...new Set(s.pauses)];if(pauses.some(w=>!validDate(w,today)||weekOf(w)!==w))fail('pause.');
- return {version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank};
+ const pauses=[...new Set(s.pauses)];if(pauses.some(w=>!validDate(w,addDays(today,730))||weekOf(w)!==w))fail('pause.');
+ let weightBaseline=null,weightAwards=[];
+ if(s.version===1){
+  const legacy=legacyWeightBonus(weights);const first=[...weights].sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(first)weightBaseline={date:first.date,kg:first.kg};
+  weightAwards=legacy.awards.map((a,i)=>({step:i+1,date:a.date}));
+ }else{
+  if(s.weightBaseline!=null){const b=s.weightBaseline;if(!validDate(b.date,today)||!num(b.kg,20,300))fail('poids de départ.');weightBaseline={date:b.date,kg:b.kg};}
+  if(!Array.isArray(s.weightAwards))fail('bonus poids.');
+  const seen=new Set();for(const a of s.weightAwards){if(!a||!Number.isInteger(a.step)||a.step<1||a.step>90||seen.has(a.step)||!validDate(a.date,today))fail('palier poids.');seen.add(a.step);weightAwards.push({step:a.step,date:a.date});}
+ }
+ const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards};
+ const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;return journal;
 }
-return {DAY,VERSION,RANKS,QUESTS,PLANS,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus,calculate,fmtDuration,fmtPace,cleanBackup};
+return {DAY,VERSION,RANKS,QUESTS,PLANS,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};
 });

@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=3, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
+const DAY=86400000, VERSION=4, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -43,7 +43,7 @@ const weekDiff=(a,b)=>(dayNumber(a)-dayNumber(b))/7;
 const validDate=(s,today=isoDate())=>Number.isFinite(dayNumber(s))&&s>='2000-01-01'&&s<=today;
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const questList=week=>{const n=weekDiff(week,'2025-01-06');const order=[0,5,3,7,2,6,1,4];const start=((n*3)%8+8)%8;return [0,1,2].map(i=>QUESTS[order[(start+i)%8]]);};
-function fresh(today=isoDate()){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[]};}
+function fresh(today=isoDate()){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[],recovery:[]};}
 function legacyWeightBonus(weights){
  const w=[...weights].sort((a,b)=>a.date.localeCompare(b.date));if(!w.length)return {xp:0,levels:[],baseline:null,awards:[]};
  const baseline=w[0].kg,levels=[],awards=[];
@@ -135,7 +135,7 @@ function fmtDuration(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Mat
 function fmtPace(sec,km){if(!km||!sec)return '—';const v=Math.round(sec/km);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+' /km';}
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||![1,2,VERSION].includes(s.version))fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,2,3,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -163,7 +163,14 @@ function cleanBackup(s,today=isoDate()){
   if(!Array.isArray(s.weightAwards))fail('bonus poids.');
   const seen=new Set();for(const a of s.weightAwards){if(!a||!Number.isInteger(a.step)||a.step<1||a.step>90||seen.has(a.step)||!validDate(a.date,today))fail('palier poids.');seen.add(a.step);weightAwards.push({step:a.step,date:a.date});}
  }
- const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards};
+ const recovery=[],recoveryDates=new Set();
+ if(s.version===VERSION&&!Array.isArray(s.recovery))fail('journal de récupération.');
+ for(const r of s.recovery||[]){
+  if(!r||!validDate(r.date,today)||recoveryDates.has(r.date)||![r.fatigue,r.soreness,r.motivation].every(n=>Number.isInteger(n)&&n>=1&&n<=5)||!(r.sleep===null||num(r.sleep,0,24))||typeof r.pain!=='boolean'||!str(r.note,500))fail('bilan récupération.');
+  recoveryDates.add(r.date);recovery.push({date:r.date,fatigue:r.fatigue,soreness:r.soreness,motivation:r.motivation,sleep:r.sleep,pain:r.pain,note:r.note});
+ }
+ recovery.sort((a,b)=>a.date.localeCompare(b.date));
+ const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery};
  const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;return journal;
 }
 return {DAY,VERSION,RANKS,QUESTS,PLANS,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};

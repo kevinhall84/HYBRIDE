@@ -18,3 +18,33 @@
 .progress-hint{margin:10px 0;padding:10px 12px;border-left:3px solid #a9f7d7;background:#182b2d;border-radius:8px;font-size:13px;line-height:1.55;color:#d4ede4}
 .trend-card{display:grid;gap:4px;padding:12px;background:#101624;border:1px solid var(--line);border-radius:12px;margin:12px 0}
 .trend-card strong{font-size:17px;color:var(--accent)}
+
+/* V2.2: recovery and evidence-based progression */
+.nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.nav button{font-size:clamp(9px,2.7vw,11px)}
+.readiness{border-left:3px solid #71829f}
+.readiness.ready{border-left-color:var(--accent);background:#192c2c}
+.readiness.caution{border-left-color:var(--warning);background:#302b24}
+.readiness.rest{border-left-color:var(--red);background:#30232a}
+.readiness-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.readiness .muted{line-height:1.55}.readiness .small-btn.block{margin-top:10px}
+.check-field{display:flex;align-items:center;gap:9px;margin:12px 0 16px;font-size:14px}
+.check-field input{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+.quest-main{background:linear-gradient(145deg,#27293d,#182232);border-color:#454765}
+.quest-main .spaced{margin:12px 0 8px}
+.milestones{margin-top:15px}.milestone,.record{border-top:1px solid var(--line);padding:12px 0}
+.milestone summary,.record summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:32px;font-size:14px;font-weight:700}
+.milestone summary:before,.record summary:before{content:'+';color:var(--muted);font-size:17px}
+.milestone[open] summary:before,.record[open] summary:before{content:'−'}
+.milestone summary span:first-child,.record summary span{flex:1}
+.goal-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;color:var(--muted);font-size:13px}
+.goal-line strong{color:var(--text);white-space:nowrap;flex-shrink:0}
+.skill-nodes{display:flex;justify-content:space-between;align-items:start;gap:4px;margin:15px 0 10px;position:relative}
+.skill-nodes:before{content:'';position:absolute;top:15px;height:2px;left:8%;right:8%;background:var(--line)}
+.skill-nodes>span{display:grid;justify-items:center;gap:5px;flex:1;z-index:1}
+.skill-nodes b{background:#242d44;border:1px solid #51617d;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
+.skill-nodes .unlocked b{background:#285344;color:var(--accent);border-color:var(--accent)}
+.skill-nodes small{color:var(--muted);font-size:11px}
+.skill .notice{margin-bottom:0}
+.record summary strong{white-space:nowrap;color:var(--accent)}
+@media(max-width:350px){.readiness-title{align-items:flex-start}.readiness .small-btn{padding:7px;font-size:12px}.nav button{font-size:9px}}

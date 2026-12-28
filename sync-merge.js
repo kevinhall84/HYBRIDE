@@ -11,6 +11,7 @@ function entries(s){
  for(const x of s.workouts)m.set('muscu:'+x.id,x);
  for(const x of s.runs)m.set('course:'+(x.fitKey?'fit:'+x.fitKey:'id:'+x.id),x);
  for(const x of s.weights)m.set('poids:'+x.date,x);
+ for(const x of s.recovery||[])m.set('récupération:'+x.date,x);
  for(const [w,arr] of Object.entries(s.quests))for(const q of arr)m.set('quête:'+w+':'+q,true);
  for(const w of s.pauses)m.set('pause:'+w,true);
  return m;
@@ -22,7 +23,7 @@ function equivalent(k,a,b){
 }
 function merge(base,local,remote,choices={}){
  const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
- const out={version:3,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ const out={version:4,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
  for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
   const b=B.get(k),l=L.get(k),r=R.get(k);let v;
   if(equivalent(k,l,r))v=r??l;
@@ -34,6 +35,7 @@ function merge(base,local,remote,choices={}){
   if(k.startsWith('muscu:'))out.workouts.push(clone(v));
   else if(k.startsWith('course:'))out.runs.push(clone(v));
   else if(k.startsWith('poids:'))out.weights.push(clone(v));
+  else if(k.startsWith('récupération:'))out.recovery.push(clone(v));
   else if(k.startsWith('quête:')){const [,w,q]=k.split(':');(out.quests[w]??=[]).push(q);}
   else if(k.startsWith('pause:'))out.pauses.push(k.slice(6));
  }

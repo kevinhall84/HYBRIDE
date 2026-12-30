@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'), C=require('../core'),S=require('../social'),M=require('../sync-merge');
+const day='2027-01-10',week='2027-01-04';
+const old={...C.fresh(day),version:6};old.profile.sharing=true;
+const state=C.cleanBackup(old,day);assert.equal(state.version,7);assert.equal(state.profile.sharing,true);
+state.runs.push({id:'r',date:week,distance:25,duration:9000,rpe:3,source:'manual',note:'',fitKey:'',startTime:'06:55',newRoute:true});
+const cleaned=C.cleanBackup(state,day);
+assert.equal(cleaned.runs[0].startTime,'06:55');assert.equal(cleaned.runs[0].newRoute,true);
+assert(M.sameJournal(M.merge(state,state,cleaned).journal,cleaned));
+const ts=S.titles(cleaned,day);for(const id of ['early','cap25','rare-route','first'])assert(ts.find(t=>t.id===id).unlocked);
+assert(ts.find(t=>t.id==='newyear').hidden&&!ts.find(t=>t.id==='newyear').unlocked);
+assert.equal(S.rareQuest('2027-01-11'),null);assert.equal(S.rareQuest('2027-02-01').id,'rare-mobility');
+assert(!JSON.stringify(S.summary(cleaned,day)).includes('startTime'));assert(!JSON.stringify(S.summary(cleaned,day)).includes('newRoute'));
+assert(S.mixedScore({progress:80,strength:4,run:0,other:0})>S.mixedScore({progress:100,strength:1,run:0,other:0}));
+assert.equal(S.mixedScore({paused:true,progress:100,strength:7,run:7,other:7}),null);
+assert.equal(S.mixedScore({progress:100,strength:7,run:7,other:7}),100);
+const score={current:{week:'2027-01-25'},weeks:{
+ a:{week:'2027-01-04',muscu:1,run:0,other:0},b:{week:'2027-01-11',muscu:0,run:0,other:0,paused:true},c:{week:'2027-01-18',muscu:0,run:1,other:0},d:{week:'2027-01-25',muscu:0,run:0,other:0}}};
+assert.deepEqual(S.streak(score),{current:2,best:2});
+const w=(date,load,reps)=>({date,id:date,plan:'A',exercises:{goblet:[{load,reps}]},note:''});
+assert.deepEqual(S.recordEvents({workouts:[w(week,10,8),w('2027-01-05',11,9),w('2027-01-06',11,9)]}),[{date:'2027-01-05',id:'goblet',load:1,reps:1}]);
+console.log('V3.2 : titres, records, séries, quêtes rares, score, migration et confidentialité OK');

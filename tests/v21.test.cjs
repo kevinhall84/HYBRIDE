@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),C=require('../core.js'),M=require('..
 const day='2026-01-05',today='2026-02-01',base=C.fresh(day);
 const w=(n,kg)=>({id:'w'+n,date:C.addDays(day,n),kg});
 let old={...base,version:1,weights:[w(0,60),w(7,60.5),w(14,60.6)]};
-let migrated=C.cleanBackup(old,today);assert.equal(migrated.version,6);assert.equal(migrated.weightAwards.length,1);assert.equal(C.weightProgress(migrated,today).xp,30);assert.equal(migrated.weightBaseline.kg,60);
+let migrated=C.cleanBackup(old,today);assert.equal(migrated.version,7);assert.equal(migrated.weightAwards.length,1);assert.equal(C.weightProgress(migrated,today).xp,30);assert.equal(migrated.weightBaseline.kg,60);
 let s=C.cleanBackup({...base,weights:[w(0,60),w(7,60.4),w(9,60.6),w(11,60.8),w(14,60.4),w(16,60.8),w(18,60.6)]},today);
 assert.equal(s.weightAwards.length,1);assert.equal(C.weightProgress(s,today).xp,30);
 s=C.cleanBackup({...s,weights:[w(0,60),w(18,60)]},today);assert.equal(s.weightAwards.length,1);assert.equal(C.weightProgress(s,today).xp,30);

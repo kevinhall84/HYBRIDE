@@ -112,3 +112,11 @@ Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pes
 - Le poids, les notes, les séries détaillées et la récupération restent exclusivement dans les journaux privés. Le classement repose sur les cibles sportives personnelles, non sur la masse corporelle.
 - Appliquer `supabase/v31_circle.sql` après les migrations V3.0 avant publication.
 - Les titres sont accessibles directement depuis l'accueil et l'onglet Progression.
+
+## V3.2 — récompenses visibles
+- Format journal 7, compatible avec les exports 1 à 6. Appliquer `supabase/v32_rewards.sql` avant la publication ; les consentements du cercle V6 sont conservés.
+- Feedback à chaque activité/quête validée, variation réelle d'XP (plafonds inchangés), records réellement améliorés et nouveaux titres. Fenêtre de rang plein écran, animation désactivable via préférence système.
+- Série personnelle : semaines avec activité, pauses neutralisées, semaine en cours vide ne casse pas la série avant dimanche soir. Titres calculés depuis l'historique et donc recalculés après une suppression. Heure réelle de départ facultative pour la course, jamais déduite de l'heure de saisie.
+- Classement amical : 70 % du pourcentage d'objectifs personnels + 30 % du nombre de séances, plafonné à quatre. Ne mesure pas le niveau ou l'intensité ; pauses et absence d'objectif non classées.
+- Quêtes rares toutes les quatre semaines à partir du lundi 4 janvier 2027, rotation parcours nouveau / mobilité / diversité sportive. Titres seulement, pas d'XP ni obligation.
+- Garmin : import FIT local inchangé. API personnelle à valider séparément avec une clé détenue par l'utilisateur et stockée côté serveur, jamais dans le client ou GitHub.

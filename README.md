@@ -176,3 +176,9 @@ Emblème et icônes dans le cyan existant (#73C9FB), sans changement de forme ni
 ## V3.8.4 — Harmonisation du bandeau
 
 Fond bleu nuit #1B1E34 légèrement transparent et séparation #343D56 pour la barre supérieure. Aucun changement fonctionnel.
+
+## V3.8.5 — Garmin plus réactif
+
+Contrôle toutes les 5 minutes de 05:30 inclus à 23:30 exclu (Europe/Paris, changements d’heure automatiques), contrôle manuel possible à toute heure, deux nouvelles tentatives espacées sur erreurs HTTP temporaires (500/502/503/504) et délais réseau. Budget de récupération de 65 secondes, pas de réessai immédiat sur 401/403/429. Pour une limite 429, pause persistante d’au moins une heure, ou davantage si Retry-After le demande. Les clés refusées sont contrôlées automatiquement au maximum toutes les 6 heures (contrôle manuel disponible). Aucun changement du format du journal, du seuil d’activation ou du dédoublonnage.
+
+Déploiement : appliquer `supabase/v385_garmin_backoff.sql`, déployer `garmin-sync` avec les modules habituels plus `garmin-retry.js`, puis appliquer `supabase/v385_garmin_schedule.sql` et publier Pages.

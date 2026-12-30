@@ -119,6 +119,7 @@ end $$;
 alter table public.hybride_garmin_connections add column scan_from date;
 -- Service-only, revision-checked shared summary. Never publish another person's journal.
 grant insert(user_id,display_name,rank,title,weeks,visibility,feed,updated_at),update(display_name,rank,title,weeks,visibility,feed,updated_at) on public.hybride_shared_progress to service_role;
+grant execute on function public.hybride_valid_weeks(jsonb) to service_role;
 create function public.hybride_garmin_publish_summary(owner_id uuid,expected_revision bigint,payload jsonb) returns boolean language plpgsql security invoker set search_path='' as $$
 declare j jsonb;
 begin

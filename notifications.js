@@ -7,7 +7,10 @@ function collect(before,next,today=C.isoDate(),at=new Date().toISOString()){
  const oldIds=new Set([...before.workouts,...before.runs,...before.activities].map(a=>a.id));
  const newItems=[...next.workouts.map(a=>({...a,label:'Musculation'})),...next.runs.map(a=>({...a,label:'Course · '+a.distance+' km'})),...next.activities.map(a=>({...a,label:(C.SPORTS[a.sport]||'Sport')+' · '+a.minutes+' min'}))].filter(a=>!oldIds.has(a.id));
  for(const a of newItems)put('activity:'+a.id,'activity',a.garminId?'Activité Garmin enregistrée':'Activité enregistrée',a.label+' · '+a.date);
- const a=C.calculate(before,today),b=C.calculate(next,today),delta=b.xp-a.xp;
+ const a=C.calculate(before,today),b=C.calculate(next,today);
+ const oldAwards=new Set((before.circleAwards||[]).map(x=>x.month));let collective=0;
+ for(const reward of next.circleAwards||[])if(!oldAwards.has(reward.month)){collective+=reward.xp;put('circle-award:'+reward.month,'xp','Quête collective réussie · +'+reward.xp+' XP',reward.month);}
+ const delta=b.xp-a.xp-collective;
  const newQuest=Object.entries(next.quests).flatMap(([w,qs])=>qs.filter(q=>!(before.quests[w]||[]).includes(q)).map(q=>w+':'+q));
  if(delta>0){
   const reason=[...newItems.map(x=>x.id),...newQuest].sort().join(',')||C.id();

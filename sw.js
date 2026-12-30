@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='hybride-v3.6.0';
-const FILES=['./','./index.html','./styles.css?v=3.6.0','./core.js?v=3.6.0','./progression.js?v=3.6.0','./fit.js','./app.js?v=3.6.0','./performance.js?v=3.6.0','./social.js?v=3.6.0','./notifications.js?v=3.6.0','./sync.js?v=3.6.0','./sync-merge.js?v=3.6.0','./vendor/supabase.js?v=3.6.0','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
+const CACHE='hybride-v3.7.0';
+const FILES=['./','./index.html','./styles.css?v=3.7.0','./core.js?v=3.7.0','./progression.js?v=3.7.0','./fit.js','./app.js?v=3.7.0','./performance.js?v=3.7.0','./wrapped.js?v=3.7.0','./social.js?v=3.7.0','./notifications.js?v=3.7.0','./sync.js?v=3.7.0','./sync-merge.js?v=3.7.0','./vendor/supabase.js?v=3.7.0','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hybride-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

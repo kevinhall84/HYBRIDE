@@ -48,3 +48,30 @@
 .skill .notice{margin-bottom:0}
 .record summary strong{white-space:nowrap;color:var(--accent)}
 @media(max-width:350px){.readiness-title{align-items:flex-start}.readiness .small-btn{padding:7px;font-size:12px}.nav button{font-size:9px}}
+
+/* V3.0 — compact multisport, profiles and friends */
+.nav{grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:3px}
+.nav button{font-size:clamp(8px,2.4vw,11px);padding-inline:1px}
+.quick-add{margin-top:14px}.quick-add h2{margin-bottom:10px}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.quick-grid button{padding:10px 6px;min-width:0;font-size:13px}
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.choice{border:1px solid var(--line);border-radius:11px;padding:10px 8px;display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;font-size:13px;overflow-wrap:anywhere;cursor:pointer}
+.choice input[type=checkbox]{flex-shrink:0;width:18px;min-height:18px;height:18px;accent-color:var(--accent)}
+.choice:has(input:checked){border-color:#55977e;background:#20372f}
+.exercise-options .choice{flex-wrap:wrap;align-content:center}
+.exercise-options small{width:100%;font-size:10px;color:var(--muted)}
+.choice.unavailable{opacity:.7}.choice.unavailable:has(input:checked){opacity:1}
+.goal-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.duration-pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+#activity-form details,#profile-form details{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:10px}
+#activity-form summary,#profile-form summary{cursor:pointer;color:var(--cyan);font-size:13px;padding:5px}
+.title-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.trophy{padding:13px;display:flex;flex-direction:column;gap:8px;margin:0}
+.trophy.earned{border-color:#638d7b;background:linear-gradient(140deg,#1b3932,var(--panel))}
+.trophy-icon{font-size:30px;color:var(--purple)}
+.earned .trophy-icon{color:var(--accent)}
+.trophy button{margin-top:auto}.friend-line{border-bottom:1px solid var(--line);padding:14px 0;display:flex;gap:11px}
+.friend-avatar{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:1px solid #588d79;background:#203b38;border-radius:12px;font-size:21px;font-weight:800;color:var(--accent)}
+.friend-info{min-width:0;flex:1;display:grid;gap:5px}.friend-info strong{overflow-wrap:anywhere}.friend-code-small{overflow-wrap:anywhere;display:block;font-size:10px}.friend-info p{margin:0}.friend-info .bar{margin-top:2px}
+@media(max-width:350px){.quick-grid button{font-size:11px}.title-grid{gap:6px}.trophy{padding:9px}.choice{padding:7px 5px}}

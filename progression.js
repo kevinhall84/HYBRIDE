@@ -17,7 +17,7 @@ function recoveryWeek(state,week,today=C.isoDate()){
  const sleeps=days.filter(r=>r.sleep!==null);return {count:days.length,averageSleep:sleeps.length?sleeps.reduce((a,r)=>a+r.sleep,0)/sleeps.length:null,sleepCount:sleeps.length,averageFatigue:days.length?days.reduce((a,r)=>a+r.fatigue,0)/days.length:null};
 }
 function strengthRecords(state,today=C.isoDate()){
- const exercises=new Map([...C.PLANS.A.exercises,...C.PLANS.B.exercises,...C.planExercises('B',{rowone:[]})].map(e=>[e.id,e]));
+ const exercises=new Map(Object.entries(C.CATALOG));
  const map=new Map();
  for(const w of state.workouts.filter(x=>x.date<=today))for(const [eid,sets] of Object.entries(w.exercises)){
   if(!exercises.has(eid))continue;
@@ -43,16 +43,16 @@ function runRecords(state,today=C.isoDate()){
  return {longest,distances};
 }
 function milestones(state,today=C.isoDate()){
- const workouts=state.workouts.filter(x=>x.date<=today),runs=state.runs.filter(x=>x.date<=today),score=C.calculate(state,today);
+ const workouts=state.workouts.filter(x=>x.date<=today),runs=state.runs.filter(x=>x.date<=today),other=(state.activities||[]).filter(x=>x.date<=today),score=C.calculate(state,today);
  const habit=ids=>Object.entries(state.quests).filter(([w,q])=>w<=C.weekOf(today)&&C.questList(w).some(x=>ids.includes(x.id)&&q.includes(x.id))).length;
- return {strength:uniqueDates(workouts),endurance:uniqueDates(runs),mobility:habit(['mobility','balance','core','calves']),mental:habit(['mind','breath','review']),regularity:score.validated,recovery:uniqueDates((state.recovery||[]).filter(x=>x.date<=today))};
+ return {strength:uniqueDates(workouts),endurance:uniqueDates([...runs,...other.filter(x=>x.sport!=='yoga')]),mobility:new Set([...Object.entries(state.quests).filter(([w,q])=>w<=C.weekOf(today)&&C.questList(w).some(x=>['mobility','balance','core','calves'].includes(x.id)&&q.includes(x.id))).map(([w])=>w),...other.filter(x=>x.sport==='yoga').map(x=>C.weekOf(x.date))]).size,mental:habit(['mind','breath','review']),regularity:score.validated,recovery:uniqueDates((state.recovery||[]).filter(x=>x.date<=today))};
 }
 const SKILLS=[
  {id:'strength',name:'Force',unit:'jours de musculation',levels:[2,8,20,40],detail:'Séances distinctes, technique et progression.'},
- {id:'endurance',name:'Endurance',unit:'jours de course',levels:[2,8,20,40],detail:'Sorties consignées, sans objectif de vitesse imposé.'},
+ {id:'endurance',name:'Endurance',unit:'jours de pratique cardio',levels:[2,8,20,40],detail:'Course et autres activités sportives consignées.'},
  {id:'mobility',name:'Mobilité et stabilité',unit:'semaines avec une quête dédiée',levels:[1,4,10,20],detail:'Mobilité, équilibre, gainage ou mollets.'},
  {id:'mental',name:'Mental',unit:'semaines avec une quête dédiée',levels:[1,4,10,20],detail:'Respiration, méditation, affirmations ou bilan.'},
- {id:'regularity',name:'Régularité',unit:'semaines validées',levels:[3,10,20,36],detail:'Deux muscu et deux courses selon les règles XP.'}
+ {id:'regularity',name:'Régularité',unit:'semaines validées',levels:[3,10,20,36],detail:'Objectifs personnels selon les règles XP.'}
 ];
 const LEVELS=['À découvrir','Initiation','En progression','Confirmé','Durable'];
 function skillTree(state,today=C.isoDate()){
@@ -68,7 +68,7 @@ const PHASES=[
  {name:'Athlète hybride',requirements:{regularity:20,strength:40,endurance:40,recovery:15,mobility:8,mental:8}},
  {name:'Durabilité',requirements:{regularity:36,strength:72,endurance:72,recovery:24,mobility:16,mental:16}}
 ];
-const LABELS={strength:'Jours de musculation',endurance:'Jours de course',regularity:'Semaines validées',mobility:'Semaines de mobilité ou stabilité',mental:'Semaines de pratique mentale',recovery:'Bilans de récupération (jours)'};
+const LABELS={strength:'Jours de musculation',endurance:'Jours de pratique cardio',regularity:'Semaines validées',mobility:'Semaines de mobilité ou stabilité',mental:'Semaines de pratique mentale',recovery:'Bilans de récupération (jours)'};
 function mainQuest(state,today=C.isoDate()){
  const counts=milestones(state,today);
  const phases=PHASES.map(p=>{

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
 const {chromium}=require('playwright'),C=require('../core');
 const root=path.join(__dirname,'..'),A='12345678-1234-4234-8234-123456789abc',B='12345678-1234-4234-8234-123456789abd';
 const today=C.isoDate(),old={...C.fresh(today),version:4};old.weights.push({id:'private',date:today,kg:60});
+const previousMonthDay=C.addDays(today.slice(0,7)+'-01',-1);old.createdWeek=C.weekOf(previousMonthDay);old.runs.push({id:'old-run',date:previousMonthDay,distance:5,duration:1800,rpe:0,note:'',source:'manual',fitKey:''});
 const db=new Map([[A,{journal:old,revision:1,updated_at:new Date().toISOString()}]]),shares=new Map(),links=[],cheers=[];
 const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 function session(id){return {access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock',token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh-'+id,user:{id,aud:'authenticated',role:'authenticated',email:id===A?'a@example.invalid':'b@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()}};}
@@ -48,6 +49,15 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,9);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  await a.page.locator('.nav [data-tab=home]').click();await a.page.locator('[data-action=wrapped-open]').first().click();await a.page.locator('.wrapped-slide').waitFor();
+  await a.page.locator('[data-action=wrapped-next]').click();assert.match(await a.page.locator('.wrapped-slide').innerText(),/DISCIPLINES/);
+  await a.page.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined,configurable:true}));
+  const downloading=a.page.waitForEvent('download');await a.page.locator('[data-action=wrapped-share]').click();const download=await downloading;assert.match(download.suggestedFilename(),/^hybride-wrapped-.*\.png$/);
+  const bytes=fs.readFileSync(await download.path());assert.equal(bytes.subarray(1,4).toString(),'PNG');
+  await a.page.locator('#dialog [data-action=dialog-close]').click();
+  await a.page.locator('[data-tab=titles]').first().click();await a.page.locator('[data-action=equip-title][data-id=first]').click();await a.page.locator('.nav [data-tab=home]').click();assert.match(await a.page.locator('.welcome .title-badge').innerText(),/Premier pas/);
+  await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert(db.get(A).journal.notifications.some(n=>n.id==='wrapped:'+previousMonthDay.slice(0,7)));
+
   const b=await device();
   // A legacy local file on another account must not be inherited.
   await b.page.evaluate(j=>localStorage.setItem('hybride-journal-v1',JSON.stringify(j)),old);

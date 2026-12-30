@@ -57,9 +57,15 @@ const TITLES=[
  ['triple','Le Polyvalent','Trois disciplines différentes le même mois',1,s=>{const m=new Map();for(const [items,type] of [[s.workouts,'strength'],[s.runs,'run'],[s.activities,null]])for(const a of items){const k=a.date.slice(0,7);if(!m.has(k))m.set(k,new Set());m.get(k).add(type||a.sport);}return [...m.values()].some(x=>x.size>=3)?1:0;},true],
  ...rareDefs.map(q=>[q.id,q.name,q.detail,1,(s,score)=>rareEarned(s,score,q.id)?1:0])
 ];
+// Cosmetic rarity follows effort/rarity of the condition, not community ownership.
+const RARITY={first:'common',awake:'common',iron:'common',cap25:'common',runner0:'common',early:'rare',newyear:'rare',triple:'rare',explorer:'rare',mountain:'rare',racket:'rare',breaker:'rare',return:'rare',runner1:'rare',streak0:'rare','rare-route':'rare','rare-mobility':'rare','rare-variety':'rare',force:'epic',endurance:'epic',consistent:'epic',balanced:'epic',centurion:'epic',pact:'epic',runner2:'epic',streak1:'epic',monarch:'legendary',streak2:'legendary'};
+const RARITIES={common:{label:'Commun',order:0},rare:{label:'Rare',order:1},epic:{label:'Épique',order:2},legendary:{label:'Légendaire',order:3}};
+function rarityFor(id){return RARITY[id]||'common';}
+function titleByName(name){const t=TITLES.find(t=>t[1]===name);return t?{id:t[0],name:t[1],rarity:rarityFor(t[0])}:null;}
+function equipped(state,today=C.isoDate()){return titles(state,today).find(t=>t.id===state.profile.equipped&&t.unlocked)||null;}
 function titles(state,today=C.isoDate()){
  const score=C.calculate(state,today),s={...state,workouts:state.workouts.filter(x=>x.date<=today),runs:state.runs.filter(x=>x.date<=today),activities:(state.activities||[]).filter(x=>x.date<=today)};
- return TITLES.map(([id,name,detail,target,fn,hidden])=>{const count=fn(s,score);return {id,name,detail,target,count,unlocked:count>=target,hidden:!!hidden};});
+ return TITLES.map(([id,name,detail,target,fn,hidden])=>{const count=fn(s,score);return {id,name,detail,target,count,unlocked:count>=target,hidden:!!hidden,rarity:rarityFor(id)};});
 }
 function summary(state,today=C.isoDate()){
  if(!state.profile.sharing)return null;
@@ -84,5 +90,5 @@ function pact(a,b,today=C.isoDate()){
  }
  return {count:Math.min(best,4),complete:best>=4};
 }
-return {titles,summary,pact,recordEvents,streak,rareQuest,mixedScore};
+return {titles,summary,pact,recordEvents,streak,rareQuest,mixedScore,RARITIES,rarityFor,titleByName,equipped};
 });

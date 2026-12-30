@@ -34,17 +34,17 @@ function rareQuest(week){const n=C.weekDiff(week,'2027-01-04');return n>=0&&n%4=
 function rareEarned(s,score,id){return Object.values(score.weeks).some(w=>!w.paused&&rareQuest(w.week)?.id===id&&rareDefs.find(q=>q.id===id).test(s,w.week));}
 function mixedScore(w){return !w||w.paused||w.progress==null?null:Math.round(.7*w.progress+30*Math.min(4,w.strength+w.run+w.other)/4);}
 const TITLES=[
- ['force','La Force tranquille','50 séances de musculation',50,s=>s.workouts.length],
- ['endurance','L’Infatigable','50 jours de pratique cardio',50,s=>new Set([...s.runs,...s.activities.filter(a=>a.sport!=='yoga')].map(a=>a.date)).size],
+ ['force','La Force tranquille','50 séances de musculation',50,s=>s.workouts.length+s.activities.filter(a=>a.sport==='strength').length],
+ ['endurance','L’Infatigable','50 jours de pratique cardio',50,s=>new Set([...s.runs,...s.activities.filter(a=>!['yoga','strength'].includes(a.sport))].map(a=>a.date)).size],
  ['explorer','L’Explorateur','5 disciplines différentes',5,s=>new Set([...s.activities.map(a=>a.sport),...(s.workouts.length?['strength']:[]),...(s.runs.length?['run']:[])]).size],
  ['mountain','Le Montagnard','10 activités de ski ou randonnée',10,s=>s.activities.filter(a=>['ski','hiking'].includes(a.sport)).length],
  ['racket','L’As de la raquette','20 séances de padel ou tennis',20,s=>s.activities.filter(a=>['padel','tennis'].includes(a.sport)).length],
  ['consistent','Le Persévérant','12 semaines validées',12,(s,score)=>score.validated],
- ['balanced','L’Athlète équilibré','10 jours de musculation et 10 jours de cardio',10,s=>Math.min(new Set(s.workouts.map(a=>a.date)).size,new Set([...s.runs,...s.activities.filter(a=>a.sport!=='yoga')].map(a=>a.date)).size)],
+ ['balanced','L’Athlète équilibré','10 jours de musculation et 10 jours de cardio',10,s=>Math.min(new Set([...s.workouts,...s.activities.filter(a=>a.sport==='strength')].map(a=>a.date)).size,new Set([...s.runs,...s.activities.filter(a=>!['yoga','strength'].includes(a.sport))].map(a=>a.date)).size)],
  ['pact','Frères d’effort','4 semaines actives validées ensemble',4,s=>s.profile.coopUnlocked?4:0],
  ['first','Premier pas','Première activité enregistrée',1,s=>s.workouts.length+s.runs.length+s.activities.length],
  ['awake','Éveillé','Première semaine validée',1,(s,score)=>score.validated],
- ['iron','Mains de fer','10 séances de musculation',10,s=>s.workouts.length],
+ ['iron','Mains de fer','10 séances de musculation',10,s=>s.workouts.length+s.activities.filter(a=>a.sport==='strength').length],
  ['cap25','Le Cap des 25','25 km de course cumulés',25,s=>s.runs.reduce((n,r)=>n+r.distance,0)],
  ['centurion','Centurion','100 km de course cumulés',100,s=>s.runs.reduce((n,r)=>n+r.distance,0)],
  ['breaker','Briseur de limites','5 améliorations de records de charge ou de répétitions (jours/exercices distincts)',5,s=>recordEvents(s).length],

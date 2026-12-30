@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const C=window.HybridCore,F=window.HybridFit,P=window.HybridProgress,S=window.HybridSocial,KEY='hybride-journal-v1',DRAFT='hybride-draft-v1';
+const C=window.HybridCore,F=window.HybridFit,P=window.HybridProgress,S=window.HybridSocial,N=window.HybridNotifications,KEY='hybride-journal-v1',DRAFT='hybride-draft-v1';
 const main=document.querySelector('#main'),dialog=document.querySelector('#dialog'),toastEl=document.querySelector('#toast');
 let today=C.isoDate(),state,tab='home',draft=null,runEdit=null,fitPending=[],toastTimer,storageBlocked=false,offlineReady=false,formDirty=false,recoveryDate=null,friendData=null,friendMessage="",friendLoading=false,friendEpoch=0,activityEdit=null,activityRepeat=null,runRepeat=null;
 const fmt=(n,d=0)=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d});
@@ -35,8 +35,8 @@ function initial(journal,uid,legacy){
 }
 function persist(next,force=false){
  try{
-  next=C.cleanBackup(next,today);const score=C.calculate(next,today);next.rank=score.rank.name;
-  Sync.setLocal(next);state=next;storageBlocked=false;return true;
+  next=C.cleanBackup(next,today);if(state&&!force&&N)N.collect(state,next,today);const score=C.calculate(next,today);next.rank=score.rank.name;
+  Sync.setLocal(next);state=next;notificationBadge();storageBlocked=false;return true;
  }catch(e){toast(e.message||'Impossible d’enregistrer. Vérifie le stockage local.');return false;}
 }
 function persistRank(){const rank=C.calculate(state,today).rank.name;if(rank!==state.rank)persist({...state,rank});}
@@ -82,7 +82,7 @@ async function cloudHistory(){
  }catch(e){if(dialog.open)showDialog(`<h2>Sauvegardes</h2><p>${esc(e.message||'Récupération impossible.')}</p><button class="secondary block" data-action="dialog-close">Fermer</button>`);}
 }
 function restoreJournal(incoming){
- const next=C.preserveAchievements(state,{...incoming,profile:state.profile,goals:state.goals});
+ const next=C.preserveAchievements(state,{...incoming,profile:state.profile,goals:state.goals,notifications:state.notifications,garminSeen:state.garminSeen});
  if(persist(next,true)){draft=null;saveDraft();runEdit=null;fitPending=[];render();toast('Sauvegarde restaurée. Synchronisation en cours.');}
 }
 async function previewHistory(revision){
@@ -122,7 +122,7 @@ function run(){
  <details ${x?.startTime||x?.newRoute?'open':''}><summary>Détails facultatifs</summary><label class="field"><span>Heure de départ réelle</span><input type="time" name="startTime" value="${esc(x?.startTime||'')}"></label><label class="checkline"><input type="checkbox" name="newRoute" ${x?.newRoute?'checked':''}> Nouveau parcours découvert</label></details><label class="field"><span>Ressenti (effort perçu)</span>${rpeSelect(x?.rpe||0)}</label><label class="field"><span>Note (facultative)</span><textarea name="note" maxlength="1000" placeholder="Terrain, fatigue, sensations…">${esc(x?.note||'')}</textarea></label><button class="primary block" type="submit">${runEdit?'Enregistrer les modifications':'Valider la course'}</button>${x?'<button class="small-btn block" type="button" data-action="cancel-run" style="margin-top:8px">Annuler</button>':''}</form></div>
  <div class="card"><h2>Importer un FIT Garmin</h2><p class="notice">Seules les sessions de course sont importées, à partir de la date, de la distance et du temps actif. Décompresse le ZIP Garmin si nécessaire.</p><label class="file-action">Choisir un fichier .FIT<input type="file" id="fit-file" accept=".fit,application/octet-stream"></label>
  ${fitPending.length?`<form id="fit-form" style="margin-top:16px"><h3>Vérifier l’import</h3>${fitPending.map((r,i)=>`<div class="list-row"><div class="row-meta"><strong>${fmt(r.distance,3)} km · ${C.fmtDuration(r.duration)}</strong><p class="muted">${dateText(r.date)} · ${C.fmtPace(r.duration,r.distance)}</p><label class="field" style="margin:8px 0 0"><span>Ressenti</span>${rpeSelect(0,'rpe'+i)}</label></div></div>`).join('')}<button class="primary block" type="submit">Importer ${fitPending.length} sortie${fitPending.length===1?'':'s'}</button><button class="small-btn block" type="button" style="margin-top:8px" data-action="cancel-fit">Annuler</button></form>`:''}</div>
- <div class="section">${section('Historique','<span class="muted">'+state.runs.length+' sorties</span>')}<div class="card">${latest(state.runs).map(r=>`<div class="list-row"><div class="row-meta"><strong>${fmt(r.distance,3)} km · ${C.fmtDuration(r.duration)}</strong><div class="muted">${dateText(r.date)} · ${C.fmtPace(r.duration,r.distance)} · ${r.source==='fit'?'FIT':'manuel'}${r.rpe?' · RPE '+r.rpe+'/10':''}</div></div><button class="small-btn" data-action="repeat-run" data-id="${esc(r.id)}">Reprendre</button><button class="icon-btn" data-action="run-detail" data-id="${esc(r.id)}" aria-label="Voir la course">→</button></div>`).join('')||'<p class="history-empty">Aucune course enregistrée.</p>'}</div></div>`;
+ <div class="section">${section('Historique','<span class="muted">'+state.runs.length+' sorties</span>')}<div class="card">${latest(state.runs).map(r=>`<div class="list-row"><div class="row-meta"><strong>${fmt(r.distance,3)} km · ${C.fmtDuration(r.duration)}</strong><div class="muted">${dateText(r.date)} · ${C.fmtPace(r.duration,r.distance)} · ${r.source==='garmin'?'Garmin':r.source==='fit'?'FIT':'manuel'}${r.rpe?' · RPE '+r.rpe+'/10':''}</div></div><button class="small-btn" data-action="repeat-run" data-id="${esc(r.id)}">Reprendre</button><button class="icon-btn" data-action="run-detail" data-id="${esc(r.id)}" aria-label="Voir la course">→</button></div>`).join('')||'<p class="history-empty">Aucune course enregistrée.</p>'}</div></div>`;
 }
 function chart(weights){
  if(!weights.length)return '<div class="empty-chart">Ajoute une première pesée pour afficher la courbe.</div>';
@@ -192,9 +192,19 @@ function settings(){
  <div class="card"><h2>Mon profil sportif</h2><div class="footer-buttons"><button class="primary" data-tab="profile">Modifier mon profil et mes objectifs</button><button class="secondary" data-tab="program">Mes séances personnalisées</button><button class="secondary" data-tab="titles">Mes titres et récompenses</button></div></div><div class="card"><h2>Compte & synchronisation</h2><p class="notice">La progression est sauvegardée localement puis synchronisée. Les brouillons non validés restent sur cet appareil.</p><div class="footer-buttons"><button class="primary block" data-action="sync-now">Synchroniser maintenant</button><button class="secondary block" data-action="sync-archive">Exporter les dernières versions en conflit</button><button class="secondary block" data-action="reauth">Reconnecter le compte</button><button class="secondary block" data-action="logout">Se déconnecter</button></div></div><div class="card"><h2>Sauvegardes automatiques</h2><p class="notice">Les révisions précédentes sont conservées dans Supabase, dans la limite de rétention prévue.</p><button class="primary block" data-action="history">Consulter l’historique</button></div><div class="card"><h2>Sauvegarde JSON</h2><p class="notice">Exporte régulièrement tes données, notamment avant une réinstallation ou un changement d’iPhone. Les données validées sont aussi sauvegardées dans Supabase lorsque la connexion est disponible.</p><div class="footer-buttons"><button class="primary block" data-action="export">Exporter la sauvegarde</button><label class="file-action">Restaurer une sauvegarde<input type="file" id="json-file" accept=".json,application/json"></label></div><p class="settings-note">La restauration remplace les journaux après confirmation, sans faire baisser le rang déjà acquis.</p><p class="online-status">${offlineReady?'✓ Application hors ligne préparée.':'Le mode hors ligne requiert une première ouverture en HTTPS.'}</p>${storageBlocked?'<p class="notice warning">Stockage indisponible : vérifie que Safari autorise le stockage, ou restaure une sauvegarde.</p>':''}</div>
  <div class="card"><h2>Règles XP</h2><div class="rules"><p><strong>Muscu, course et autres sports :</strong> 100 XP par activité, au maximum 3 par catégorie et par semaine.</p><p><strong>Semaine validée :</strong> Tes objectifs personnels atteints = +100 XP. Les semaines non consécutives se cumulent.</p><p><strong>Quêtes :</strong> 30 XP chacune, 3 nouvelles chaque lundi (aucun doublon de la semaine précédente).</p><p><strong>Inactivité :</strong> −100 XP pour une semaine terminée sans activité sportive, à partir de la semaine d’installation. La pause neutralise ce malus. Le total ne descend jamais sous 0 ; le rang acquis est conservé.</p><p><strong>Poids :</strong> Suivi facultatif et privé. Les bonus historiques V2 restent conservés.</p></div></div>
  <div class="card"><h2>Rangs</h2><table class="rank-table"><thead><tr><th>Rang</th><th>XP</th><th>Semaines validées</th></tr></thead><tbody>${C.RANKS.map(r=>`<tr class="${r.name===score.rank.name?'current':''}"><td>${r.name}${r.name===score.rank.name?' ✓':''}</td><td>${fmt(r.xp)}</td><td>${r.weeks}</td></tr>`).join('')}</tbody></table><p class="notice">Les deux conditions sont nécessaires. Un rang acquis ne redescend jamais, même après un malus ou une correction de données.</p></div>
- <div class="card"><h2>Garmin · connexion personnelle</h2><p class="notice">Test de la clé côté serveur uniquement. Aucun import automatique pour le moment.</p><button class="secondary block" data-action="garmin-test">Tester la connexion Garmin</button></div><div class="card"><h2>À propos</h2><p class="notice">HYBRIDE · V3.2. Comptes privés Supabase, aucune publicité. Le code est statique ; les fichiers FIT sont traités localement, seules les activités validées sont synchronisées.</p><p class="notice">Sur iPhone : ouvrir avec Safari, Partager → Sur l’écran d’accueil. Après installation, ouvrir l’app une première fois avec une connexion.</p></div>`;
+ <div class="card"><h2>Garmin · connexion personnelle</h2><p class="notice">Les nouvelles activités sont récupérées toutes les 30 minutes lorsque la connexion est activée. Aucune reprise historique. Les résumés de musculation ne contiennent pas de séries inventées.</p><p id="garmin-status" role="status" class="notice">Vérifie ton état de connexion.</p><div class="footer-buttons"><button class="primary block" data-action="garmin-enable">Activer Garmin</button><button class="secondary block" data-action="garmin-sync">Synchroniser Garmin maintenant</button><button class="small-btn block" data-action="garmin-status">Vérifier l’état</button><button class="small-btn block" data-action="garmin-disable">Désactiver Garmin</button></div></div><div class="card"><h2>À propos</h2><p class="notice">HYBRIDE · V3.3. Comptes privés Supabase, aucune publicité. Le code est statique ; les fichiers FIT sont traités localement, seules les activités validées sont synchronisées.</p><p class="notice">Sur iPhone : ouvrir avec Safari, Partager → Sur l’écran d’accueil. Après installation, ouvrir l’app une première fois avec une connexion.</p></div>`;
+}
+function notificationBadge(){
+ const button=document.querySelector('#notification-btn'),count=state?.notifications?.filter(n=>!n.read).length||0;
+ if(button){button.setAttribute('aria-label','Notifications · '+count+' non lue(s)');button.querySelector('.notification-count').textContent=count>99?'99+':count||'';button.querySelector('.notification-count').hidden=!count;}
+}
+function inbox(){
+ const items=[...(state.notifications||[])].filter(n=>!n.read).sort((a,b)=>b.at.localeCompare(a.at));
+ const icons={activity:'↗',xp:'⚡',title:'✦',record:'↟',week:'✓',rank:'◇',info:'ⓘ'};
+ showDialog('<h2>Notifications</h2><p class="muted">'+items.length+' non lue(s)</p>'+(items.length?'<button class="small-btn block" data-action="notifications-read-all">Tout marquer comme lu</button>':'<p class="notice">Tu es à jour !</p>')+'<div class="inbox-list">'+items.map(n=>'<button class="inbox-row" data-action="notification-read" data-id="'+esc(n.id)+'"><span class="inbox-icon">'+icons[n.kind]+'</span><span class="inbox-text"><strong>'+esc(n.title)+'</strong><span class="muted">'+esc(n.detail)+'</span><small>'+esc(new Date(n.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}))+'</small></span><span aria-hidden="true">✓</span></button>').join('')+'</div><button class="secondary block" data-action="dialog-close">Fermer</button>');
 }
 function render(){
+ notificationBadge();
  today=C.isoDate();const page={home,strength,run,weight,progression,recovery,settings,profile,program,activities,friends,titles}[tab]||home;
  main.innerHTML=page();formDirty=false;document.querySelectorAll('.nav button').forEach(b=>{const active=b.dataset.tab===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
 }
@@ -207,7 +217,7 @@ function workoutDetail(x){
  showDialog(`<h2>Séance ${x.plan} · ${dateText(x.date)}</h2>${C.planExercises(x.plan,x.exercises).filter(e=>x.exercises[e.id]?.length).map(e=>`<div class="list-row"><div class="row-meta"><strong>${e.name}</strong><span class="muted">${x.exercises[e.id].map(s=>s.reps+' × '+fmt(s.load,2)+' kg').join(' · ')}</span></div></div>`).join('')}${x.note?'<p style="white-space:pre-wrap;margin-top:12px">'+esc(x.note)+'</p>':''}<div class="footer-buttons" style="margin-top:15px"><button class="primary" data-action="edit-workout" data-id="${esc(x.id)}">Modifier</button><button class="danger" data-action="delete-workout" data-id="${esc(x.id)}">Supprimer</button><button class="secondary" data-action="dialog-close">Fermer</button></div>`);
 }
 function runDetail(x){
- showDialog(`<h2>${fmt(x.distance,3)} km · ${dateText(x.date)}</h2><p>${C.fmtDuration(x.duration)} · ${C.fmtPace(x.duration,x.distance)}<br>Ressenti : ${x.rpe?x.rpe+'/10':'non renseigné'} · ${x.source==='fit'?'FIT':'Saisie manuelle'}</p>${x.note?'<p style="white-space:pre-wrap">'+esc(x.note)+'</p>':''}<div class="footer-buttons"><button class="primary" data-action="edit-run" data-id="${esc(x.id)}">Modifier</button><button class="danger" data-action="delete-run" data-id="${esc(x.id)}">Supprimer</button><button class="secondary" data-action="dialog-close">Fermer</button></div>`);
+ showDialog(`<h2>${fmt(x.distance,3)} km · ${dateText(x.date)}</h2><p>${C.fmtDuration(x.duration)} · ${C.fmtPace(x.duration,x.distance)}<br>Ressenti : ${x.rpe?x.rpe+'/10':'non renseigné'} · ${x.source==='garmin'?'Garmin':x.source==='fit'?'FIT':'Saisie manuelle'}</p>${x.note?'<p style="white-space:pre-wrap">'+esc(x.note)+'</p>':''}<div class="footer-buttons"><button class="primary" data-action="edit-run" data-id="${esc(x.id)}">Modifier</button><button class="danger" data-action="delete-run" data-id="${esc(x.id)}">Supprimer</button><button class="secondary" data-action="dialog-close">Fermer</button></div>`);
 }
 function recoveryBanner(link){
  const entry=state.recovery.find(r=>r.date===today),a=P.recoveryAdvice(entry,state,today);
@@ -311,6 +321,12 @@ document.addEventListener('click',event=>{
  if(a==='cancel-fit'){fitPending=[];render();}
  if(a==='delete-workout'||a==='delete-run'||a==='delete-weight'){const key=a==='delete-workout'?'workouts':a==='delete-run'?'runs':'weights';confirmAction('Supprimer cette entrée ?','Les XP et statistiques seront recalculés. Ton rang acquis reste conservé.',()=>{if(update(s=>s[key]=s[key].filter(x=>x.id!==id)))toast('Entrée supprimée.');});}
  if(a==='export')exportData();
+ if(a==='notifications'){inbox();return;}
+ if(a==='notification-read'||a==='notifications-read-all'){const next=copy(state);for(const n of next.notifications)if(a==='notifications-read-all'||n.id===id)n.read=true;if(persist(next,true))inbox();return;}
+ if(a==='garmin-enable'||a==='garmin-sync'||a==='garmin-disable'||a==='garmin-status'){
+  if(!Sync.garmin)return;const account=Sync.account?.();b.disabled=true;
+  Sync.garmin(a.slice(7)).then(data=>{if(account!==Sync.account?.())return;const el=document.querySelector('#garmin-status');if(el)el.textContent=({enabled:'Synchronisation activée à partir de maintenant.',disabled:'Synchronisation désactivée.',ok:'Synchronisation réussie · '+(data.imported||0)+' nouvelle(s) activité(s).',not_configured:'Clé individuelle à configurer dans Supabase.',not_enabled:'Synchronisation non activée.',rate_limit:'Service temporairement limité.',key_rejected:'Clé refusée ou expirée.',api_error:'Accès aux activités Garmin indisponible.',busy:'Synchronisation déjà en cours.'})[data.code]||'État indisponible.';if(data.since&&el)el.textContent+=' Départ : '+new Date(data.since).toLocaleString('fr-FR');}).catch(()=>toast('Garmin indisponible.')).finally(()=>b.disabled=false);return;
+ }
  if(a==='garmin-test'&&Sync.testGarmin){
   b.disabled=true;const account=Sync.account?.();
   Sync.testGarmin().then(code=>{if(account!==Sync.account?.())return;toast(({connected:'Garmin : clé acceptée. Import encore indisponible.',not_configured:'Garmin : secrets serveur à configurer.',key_rejected:'Garmin : clé refusée ou expirée.',rate_limit:'Garmin : limite temporaire, réessaie plus tard.'})[code]||'Garmin : connexion indisponible ou compte non autorisé.');}).catch(()=>toast('Garmin : connexion indisponible.')).finally(()=>b.disabled=false);return;
@@ -338,7 +354,7 @@ document.addEventListener('submit',event=>{
   if(update(s=>s.profile.plans=plans))toast('Programme enregistré.');return;
  }
  if(form.id==='activity-form'){
-  const entry={id:activityEdit?.id||C.id(),sport:String(fd.get('sport')),minutes:Number(fd.get('minutes')),date:String(fd.get('date'))};
+  const entry={id:activityEdit?.id||C.id(),sport:String(fd.get('sport')),minutes:Number(fd.get('minutes')),date:String(fd.get('date')),garminId:activityEdit?.garminId};
   if(!C.validDate(entry.date,today)){toast('Date invalide.');return;}
   const previous=state,next=copy(state);next.activities=next.activities.filter(a=>a.id!==entry.id);next.activities.push(entry);
   if(persist(next)){activityEdit=null;activityRepeat=null;render();celebrate(previous,entry.date,'Activité enregistrée');}return;
@@ -368,7 +384,7 @@ document.addEventListener('submit',event=>{
  if(form.id==='run-form'){
   const date=String(fd.get('date')),distance=Number(fd.get('distance')),duration=Number(fd.get('hours')||0)*3600+Number(fd.get('minutes')||0)*60+Number(fd.get('seconds')||0);
   if(!C.validDate(date,today)||!Number.isFinite(distance)||distance<=0||!Number.isInteger(duration)||duration<1||duration>604800){toast('Vérifie la date, la distance et la durée.');return;}
-  const entry={id:runEdit?.id||C.id(),date,distance,duration,rpe:Number(fd.get('rpe')),note:String(fd.get('note')),source:runEdit?.source||'manual',fitKey:runEdit?.fitKey||'',startTime:String(fd.get('startTime')||''),newRoute:fd.has('newRoute')};
+  const entry={id:runEdit?.id||C.id(),date,distance,duration,rpe:Number(fd.get('rpe')),note:String(fd.get('note')),source:runEdit?.source||'manual',garminId:runEdit?.garminId,fitKey:runEdit?.fitKey||'',startTime:String(fd.get('startTime')||''),newRoute:fd.has('newRoute')};
   const previous=state,next=copy(state);next.runs=next.runs.filter(r=>r.id!==entry.id);next.runs.push(entry);
   if(persist(next)){runEdit=null;runRepeat=null;render();window.scrollTo(0,0);celebrate(previous,entry.date,'Course enregistrée');}
  }
@@ -397,7 +413,7 @@ document.addEventListener('change',async e=>{
  }
 });
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
-Sync.init({start:initial,state:next=>{state=next;today=C.isoDate();if(!dialog.open&&!formDirty&&!(tab==='strength'&&draft)&&!document.activeElement?.closest?.('#run-form,#weight-form,#fit-form,#recovery-form,#profile-form,#program-form,#activity-form'))render();},social:()=>{if(tab==='friends'&&!formDirty)refreshFriends();},socialError:()=>{friendMessage='Résumé partagé non synchronisé. Réessaie la synchronisation.';if(tab==='friends'&&!formDirty)render();},lock:()=>{state=null;draft=null;runEdit=null;fitPending=[];friendData=null;friendEpoch++;friendLoading=false;activityEdit=null;activityRepeat=null;runRepeat=null;closeDialog();main.innerHTML='';}});
+Sync.init({start:initial,state:next=>{state=next;today=C.isoDate();notificationBadge();if(!dialog.open&&!formDirty&&!(tab==='strength'&&draft)&&!document.activeElement?.closest?.('#run-form,#weight-form,#fit-form,#recovery-form,#profile-form,#program-form,#activity-form'))render();},social:()=>{if(tab==='friends'&&!formDirty)refreshFriends();},socialError:()=>{friendMessage='Résumé partagé non synchronisé. Réessaie la synchronisation.';if(tab==='friends'&&!formDirty)render();},lock:()=>{state=null;draft=null;runEdit=null;fitPending=[];friendData=null;friendEpoch++;friendLoading=false;activityEdit=null;activityRepeat=null;runRepeat=null;closeDialog();main.innerHTML='';}});
 window.addEventListener('offline',()=>{friendData=null;friendMessage='Hors ligne · le partage nécessite une connexion.';if(state&&tab==='friends'&&!formDirty)render();});
 window.addEventListener('online',()=>{if(state&&tab==='friends')refreshFriends();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state){const old=today;today=C.isoDate();persistRank();if(old!==today&&(tab==='home'||tab==='settings')&&!formDirty)render();}});

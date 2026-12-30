@@ -188,5 +188,11 @@ async function testGarmin(){
  const result=await db.functions.invoke('garmin-connect-check',{method:'POST',body:{}});
  return result.error?'unavailable':result.data?.code||'unavailable';
 }
-window.HybridSync={testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+async function garmin(action){
+ if(!uid||!navigator.onLine)throw Error('Connexion requise');
+ const result=await db.functions.invoke('garmin-sync',{method:'POST',body:{action}});
+ if(result.error)throw result.error;if(action==='sync'||action==='enable')schedule(300);
+ return result.data;
+}
+window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

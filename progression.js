@@ -7,7 +7,7 @@ function recoveryAdvice(entry,state,today=C.isoDate()){
  if(entry.pain)return {tone:'rest',label:'Prudence · repos',text:'Évite le mouvement douloureux et les efforts intenses. Si la douleur persiste, s’aggrave ou est inhabituelle, demande un avis professionnel.'};
  if(entry.fatigue===5||entry.soreness===5)return {tone:'rest',label:'Récupération prioritaire',text:'Privilégie le repos ou une activité douce si elle est confortable. Ne cherche pas à rattraper une séance.'};
  if(state.pauses.includes(C.weekOf(today)))return {tone:'rest',label:'Pause planifiée',text:'Respecte ta période de pause. Reprends progressivement lorsque tu le souhaites et que tes sensations le permettent.'};
- const yesterday=C.addDays(today,-1),didStrength=state.workouts.some(x=>x.date===yesterday),didHardRun=state.runs.some(x=>x.date===yesterday&&x.rpe>=7);
+ const yesterday=C.addDays(today,-1),didStrength=state.workouts.some(x=>x.date===yesterday)||(state.activities||[]).some(a=>a.sport==='strength'&&a.date===yesterday),didHardRun=state.runs.some(x=>x.date===yesterday&&x.rpe>=7);
  const difficult=entry.fatigue>=4||entry.soreness>=4||(entry.sleep!==null&&entry.sleep<6);
  if(difficult||entry.motivation<=2||(didStrength&&entry.soreness>=3)||didHardRun)return {tone:'caution',label:'Allège si nécessaire',text:'Si tu t’entraînes, privilégie une sortie facile ou une séance de musculation plus courte (par exemple une série de moins par exercice), avec de la marge. Pas d’augmentation de charge aujourd’hui. Repos si tu en ressens le besoin.'};
  return {tone:'ready',label:'Sensations favorables',text:'Tu peux envisager la séance prévue, selon ton échauffement. Garde environ 2 répétitions en réserve en muscu et respecte tes jours de récupération.'};
@@ -45,7 +45,7 @@ function runRecords(state,today=C.isoDate()){
 function milestones(state,today=C.isoDate()){
  const workouts=state.workouts.filter(x=>x.date<=today),runs=state.runs.filter(x=>x.date<=today),other=(state.activities||[]).filter(x=>x.date<=today),score=C.calculate(state,today);
  const habit=ids=>Object.entries(state.quests).filter(([w,q])=>w<=C.weekOf(today)&&C.questList(w).some(x=>ids.includes(x.id)&&q.includes(x.id))).length;
- return {strength:uniqueDates(workouts),endurance:uniqueDates([...runs,...other.filter(x=>x.sport!=='yoga')]),mobility:new Set([...Object.entries(state.quests).filter(([w,q])=>w<=C.weekOf(today)&&C.questList(w).some(x=>['mobility','balance','core','calves'].includes(x.id)&&q.includes(x.id))).map(([w])=>w),...other.filter(x=>x.sport==='yoga').map(x=>C.weekOf(x.date))]).size,mental:habit(['mind','breath','review']),regularity:score.validated,recovery:uniqueDates((state.recovery||[]).filter(x=>x.date<=today))};
+ return {strength:uniqueDates([...workouts,...other.filter(x=>x.sport==='strength')]),endurance:uniqueDates([...runs,...other.filter(x=>!['yoga','strength'].includes(x.sport))]),mobility:new Set([...Object.entries(state.quests).filter(([w,q])=>w<=C.weekOf(today)&&C.questList(w).some(x=>['mobility','balance','core','calves'].includes(x.id)&&q.includes(x.id))).map(([w])=>w),...other.filter(x=>x.sport==='yoga').map(x=>C.weekOf(x.date))]).size,mental:habit(['mind','breath','review']),regularity:score.validated,recovery:uniqueDates((state.recovery||[]).filter(x=>x.date<=today))};
 }
 const SKILLS=[
  {id:'strength',name:'Force',unit:'jours de musculation',levels:[2,8,20,40],detail:'Séances distinctes, technique et progression.'},

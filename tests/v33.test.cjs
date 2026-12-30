@@ -16,5 +16,5 @@ const manual=C.fresh(day);manual.runs.push({id:'manual-5k',date:day,distance:5.0
 const combined=G.ingest(manual,[r(1)],since,day,now).journal;
 assert.equal(combined.runs.length,1);assert.equal(combined.runs[0].id,'manual-5k');assert.equal(combined.runs[0].garminId,'1');assert.equal(combined.runs[0].note,'note');
 combined.runs=[];assert.equal(G.ingest(combined,[r(1)],since,day,now).accepted,0);
-const migrated=C.cleanBackup({...old,version:7},day);assert.equal(migrated.version,8);assert.deepEqual(migrated.notifications,[]);
+const migrated=C.cleanBackup({...old,version:7},day);assert.equal(migrated.version,9);assert.deepEqual(migrated.notifications,[]);
 console.log('V3.3: strict cutoff, multi-sport, XP, read merge, duplicate and delete tests OK');

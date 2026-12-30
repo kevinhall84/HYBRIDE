@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='hybride-v3.8.2';
-const FILES=['./','./index.html','./styles.css?v=3.8.2','./core.js?v=3.8.2','./progression.js?v=3.8.2','./fit.js','./app.js?v=3.8.2','./performance.js?v=3.8.2','./wrapped.js?v=3.8.2','./circle.js?v=3.8.2','./social.js?v=3.8.2','./notifications.js?v=3.8.2','./sync.js?v=3.8.2','./sync-merge.js?v=3.8.2','./vendor/supabase.js?v=3.8.2','./manifest.webmanifest','./icons/emblem.svg','./icons/hybride-192.png','./icons/hybride-512.png','./icons/hybride-maskable.png','./icons/hybride-apple.png'];
+const CACHE='hybride-v3.8.3';
+const FILES=['./','./index.html','./styles.css?v=3.8.3','./core.js?v=3.8.3','./progression.js?v=3.8.3','./fit.js','./app.js?v=3.8.3','./performance.js?v=3.8.3','./wrapped.js?v=3.8.3','./circle.js?v=3.8.3','./social.js?v=3.8.3','./notifications.js?v=3.8.3','./sync.js?v=3.8.3','./sync-merge.js?v=3.8.3','./vendor/supabase.js?v=3.8.3','./manifest.webmanifest','./icons/emblem-blue.svg','./icons/hybride-blue-192.png','./icons/hybride-blue-512.png','./icons/hybride-blue-maskable.png','./icons/hybride-blue-apple.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hybride-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

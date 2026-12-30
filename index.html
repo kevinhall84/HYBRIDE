@@ -9,33 +9,33 @@
 <meta name="apple-mobile-web-app-title" content="HYBRIDE">
 <title>HYBRIDE — Journal sportif</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./styles.css?v=3.8.1">
-<script defer src="./core.js?v=3.8.1"></script>
-<script defer src="./progression.js?v=3.8.1"></script>
+<link rel="apple-touch-icon" href="./icons/hybride-apple.png">
+<link rel="icon" href="./icons/hybride-192.png">
+<link rel="stylesheet" href="./styles.css?v=3.8.2">
+<script defer src="./core.js?v=3.8.2"></script>
+<script defer src="./progression.js?v=3.8.2"></script>
 <script defer src="./fit.js"></script>
-<script defer src="./vendor/supabase.js?v=3.8.1"></script>
-<script defer src="./sync-merge.js?v=3.8.1"></script>
-<script defer src="./social.js?v=3.8.1"></script>
-<script defer src="./notifications.js?v=3.8.1"></script>
+<script defer src="./vendor/supabase.js?v=3.8.2"></script>
+<script defer src="./sync-merge.js?v=3.8.2"></script>
+<script defer src="./social.js?v=3.8.2"></script>
+<script defer src="./notifications.js?v=3.8.2"></script>
 
-<script defer src="./performance.js?v=3.8.1"></script>
-<script defer src="./wrapped.js?v=3.8.1"></script>
-<script defer src="./circle.js?v=3.8.1"></script>
-<script defer src="./sync.js?v=3.8.1"></script>
-<script defer src="./app.js?v=3.8.1"></script>
+<script defer src="./performance.js?v=3.8.2"></script>
+<script defer src="./wrapped.js?v=3.8.2"></script>
+<script defer src="./circle.js?v=3.8.2"></script>
+<script defer src="./sync.js?v=3.8.2"></script>
+<script defer src="./app.js?v=3.8.2"></script>
 </head>
 <body>
 <section id="login-gate" class="login-gate">
- <div class="card login-card"><div class="brand"><div class="sigil" aria-hidden="true">H</div><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">JOURNAL PERSONNEL</span></div></div>
+ <div class="card login-card"><div class="brand"><img class="sigil" src="./icons/emblem.svg" width="37" height="37" alt="" aria-hidden="true"><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">JOURNAL PERSONNEL</span></div></div>
  <h1>Connexion privée</h1><p class="page-sub">Retrouve ta progression sur tous tes appareils.</p>
  <form id="login-form"><label class="field"><span>Adresse e-mail</span><input name="email" type="email" autocomplete="username" required></label><label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label><button class="primary block" type="submit">Me connecter</button></form>
  <p class="notice" id="login-message" role="status">Vérification de la session…</p>
  </div>
 </section>
 <div id="app" hidden>
-<header class="topbar"><div class="brand"><div class="sigil" aria-hidden="true">H</div><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">SYSTÈME D’ENTRAÎNEMENT</span></div></div><div class="header-actions"><button class="settings-btn notification-btn" id="notification-btn" type="button" data-action="notifications" aria-label="Notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><button class="settings-btn" type="button" data-action="settings" aria-label="Réglages et sauvegarde">⚙</button></div></header>
+<header class="topbar"><div class="brand"><img class="sigil" src="./icons/emblem.svg" width="37" height="37" alt="" aria-hidden="true"><div><span class="brand-name">HYBRIDE</span><span class="brand-sub">SYSTÈME D’ENTRAÎNEMENT</span></div></div><div class="header-actions"><button class="settings-btn notification-btn" id="notification-btn" type="button" data-action="notifications" aria-label="Notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" hidden></span></button><button class="settings-btn" type="button" data-action="settings" aria-label="Réglages et sauvegarde">⚙</button></div></header>
 <div class="sync-strip"><button type="button" id="sync-status" data-kind="pending" aria-live="polite">Synchronisation…</button></div>
 <main id="main" tabindex="-1"><p>Chargement…</p></main>
 <nav class="nav" aria-label="Navigation principale">

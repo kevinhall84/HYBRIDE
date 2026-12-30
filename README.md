@@ -164,3 +164,7 @@ Tests : `npm test` ; `supabase/test_v38_security.sql` uniquement sur une base de
 - Les objectifs collectifs mensuels sont fixes (2/3/4 semaines selon le défi), même en cas de pause. Les récompenses déjà attribuées ne sont pas retirées.
 
 **Déploiement depuis V3.8** : exporter le journal, appliquer une seule fois `supabase/v381_reliability.sql`, redéployer `garmin-sync` avec les modules racine à jour, publier Pages, recharger tous les appareils. Le cron et les secrets restent inchangés. L'ancien client ne peut pas écraser le format 11.
+
+## V3.8.2 — Identité visuelle
+
+Emblème hexagonal HYBRIDE sur les icônes PWA/iPhone, la connexion, la barre haute et les cartes Wrapped (écran et PNG). Aucun changement du format 11, de Supabase ou des règles sportives. Recharger l’application ; iOS peut conserver une ancienne icône pour un raccourci déjà installé.

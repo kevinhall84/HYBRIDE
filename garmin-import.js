@@ -21,10 +21,32 @@ function normalize(a,since,today,now=Date.now()){
  const sport=map.find(([r])=>r.test(kind))?.[1]||'other';
  return {kind:'activities',entry:{...base,sport,minutes:Math.max(1,Math.round(duration/60))}};
 }
+// Scan one bounded date range per invocation, with overlap for delayed uploads.
+function scanWindow(since,cursor,today){
+ const first=C.addDays(new Date(Date.parse(since)).toISOString().slice(0,10),-1);
+ const from=typeof cursor==='string'&&C.validDate(cursor,today)&&cursor>=first?cursor:first;
+ const end=C.addDays(from,29)<today?C.addDays(from,29):today;
+ const next=end===today?(C.addDays(end,-7)>first?C.addDays(end,-7):first):C.addDays(end,-2);
+ return {from,end,next};
+}
+async function scanPages(fetchPage,from,end){
+ const all=[],seen=new Set();
+ for(let offset=0;;offset+=100){
+  const rows=await fetchPage(from,end,offset);
+  if(!Array.isArray(rows))throw Error('activities_format');
+  if(!rows.length)break;
+  let fresh=0;for(const row of rows){const key=String(row.activityId??'');if(!seen.has(key)){seen.add(key);all.push(row);fresh++;}}
+  if(!fresh)throw Error('activities_repeated_page');
+  if(rows.length<100)break;
+  // Bound requests, but never silently truncate a busy interval.
+  if(offset>=4900)throw Error('activities_window_limit');
+ }
+ return all;
+}
 function ingest(journal,activities,since,today,now=Date.now()){
  const next=JSON.parse(JSON.stringify(journal)),seen=new Set(next.garminSeen||[]);let accepted=0;
  for(const raw of activities){const item=normalize(raw,since,today,now);if(!item||seen.has(item.entry.garminId))continue;next[item.kind].push(item.entry);seen.add(item.entry.garminId);accepted++;}
  next.garminSeen=[...seen];return {journal:C.cleanBackup(next,today),accepted};
 }
-return {normalize,ingest};
+return {normalize,ingest,scanWindow,scanPages};
 });

@@ -10,7 +10,7 @@ s=fresh();s.runs.push(manual('one'),manual('two','08:03'));assert.equal(G.ingest
 s=fresh();s.runs.push(manual());assert.equal(G.ingest(s,[raw(1),raw(2,'08:01:00')],since,day,now).journal.runs.length,3);
 const remote=G.ingest(fresh(),[raw()],since,day,now).journal;let local=fresh();local.runs.push(manual());const merged=C.cleanBackup(M.merge(fresh(),local,remote).journal,day);assert.equal(merged.runs.length,1);assert.equal(merged.runs[0].garminId,'1');
 const deleted={...merged,runs:[]};assert.equal(G.ingest(deleted,[raw()],since,day,now).accepted,0);
-s=fresh();s.workouts.push({id:'w',date:day,plan:'A',exercises:{goblet:[{load:10,reps:12}]},note:''});const strength={...raw(2),activityType:{typeKey:'strength_training'}};
+s=fresh();s.workouts.push({id:'w',date:day,startTime:'08:00',plan:'A',exercises:{goblet:[{load:10,reps:12}]},note:''});const strength={...raw(2),activityType:{typeKey:'strength_training'}};
 const w=G.ingest(s,[strength],since,day,now).journal;assert.equal(w.workouts[0].garminId,'2');assert.equal(w.activities.length,0);assert.equal(V.exercise(w,'goblet',day)[0].load,10);assert.equal(V.month(w,'2026-12',day).strength,1);
 w.personalGoals.push({id:'g',label:'10 kg',created:day,due:'2027-01-30',type:'load',target:10,exercise:'goblet'});const clean=C.cleanBackup(w,day);assert(V.goal(clean,clean.personalGoals[0],day).done);assert(M.merge(w,w,clean).journal.personalGoals.length===1);
 clean.profile.sharing=true;assert.deepEqual(S.summary(clean,day).feed,[]);clean.profile.feedSharing=true;const share=S.summary(clean,day);assert.deepEqual(share.feed,[{date:day,sport:'strength',count:1}]);assert(!JSON.stringify(share).includes('goblet'));assert(!JSON.stringify(share).includes('avgHr'));

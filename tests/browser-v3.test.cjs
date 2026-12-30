@@ -61,7 +61,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   }
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form input[name=circleSharing]').check();await p.locator('#profile-form input[name=feedSharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,10);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,11);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
   await a.page.locator('.nav [data-tab=home]').click();await a.page.locator('[data-action=wrapped-open]').first().click();await a.page.locator('.wrapped-slide').waitFor();
   await a.page.locator('[data-action=wrapped-next]').click();assert.match(await a.page.locator('.wrapped-slide').innerText(),/DISCIPLINES/);
   await a.page.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined,configurable:true}));

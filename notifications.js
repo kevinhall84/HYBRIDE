@@ -13,10 +13,10 @@ function collect(before,next,today=C.isoDate(),at=new Date().toISOString()){
  const delta=b.xp-a.xp-collective;
  const newQuest=Object.entries(next.quests).flatMap(([w,qs])=>qs.filter(q=>!(before.quests[w]||[]).includes(q)).map(q=>w+':'+q));
  if(delta>0){
-  const reason=[...newItems.map(x=>x.id),...newQuest].sort().join(',')||C.id();
+  const reason=[...newItems.map(x=>x.id),...newQuest].sort().join(',')||('correction:'+today+':'+a.xp+':'+b.xp);
   put('xp:'+reason.slice(0,230),'xp','+'+delta+' XP obtenus','Total : '+b.xp+' XP');
  }
- if(a.rank.name!==b.rank.name)put('rank:'+b.rank.name,'rank','Nouveau rang : '+b.rank.name,'Progression récompensée');
+ if(C.RANKS.indexOf(b.rank)>C.RANKS.indexOf(a.rank))put('rank:'+b.rank.name,'rank','Nouveau rang : '+b.rank.name,'Progression récompensée');
  const oldTitles=new Set(S.titles(before,today).filter(t=>t.unlocked).map(t=>t.id));
  for(const t of S.titles(next,today).filter(x=>x.unlocked&&!oldTitles.has(x.id)))put('title:'+t.id,'title','Titre débloqué',t.name);
  for(const w of Object.values(b.weeks))if(w.valid&&!a.weeks[w.week]?.valid)put('week:'+w.week,'week','Objectif hebdomadaire atteint','Semaine du '+w.week);

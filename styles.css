@@ -77,3 +77,19 @@
 @media(max-width:350px){.quick-grid button{font-size:11px}.title-grid{gap:6px}.trophy{padding:9px}.choice{padding:7px 5px}}
 /* V3.1: generous wrapping for multiple history actions on small screens. */
 @media(max-width:420px){.list-row:has([data-action="repeat-activity"]),.list-row:has([data-action="repeat-run"]){flex-wrap:wrap}.list-row:has([data-action="repeat-activity"]) .row-meta,.list-row:has([data-action="repeat-run"]) .row-meta{flex-basis:100%}.duration-pills button{overflow-wrap:anywhere;padding-inline:5px}}
+
+/* V3.2 — visible feedback; no additional XP awarded. */
+.reward-toast{width:min(90vw,540px)!important;background:linear-gradient(145deg,#17263b,#1d3540)!important;border-color:#79d7c2!important}
+.reward-gain{display:block;color:var(--accent);font-size:30px;font-weight:900;margin:2px 0 8px}
+.reward-track{height:10px;border-radius:20px;overflow:hidden;background:#303950;margin:8px 0}
+.reward-track span{height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#7cc9f7,#a9f7d7);width:var(--to);animation:reward-fill 1.1s ease-out both}
+@keyframes reward-fill{from{width:var(--from)}to{width:var(--to)}}
+.reward-detail{color:#d5f7ea;font-size:13px;margin-top:5px}
+dialog:has(.system-rank){width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;border:0;background:radial-gradient(ellipse at center,#203553,#0c101c 72%);padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
+.system-rank{min-height:100%;max-width:480px;margin:auto;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:12px}
+.system-rank .rank-letter{font-size:clamp(100px,30vw,200px);animation:rank-reveal .6s ease-out}
+@keyframes rank-reveal{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+.rare-card{border-color:#9c80da;background:linear-gradient(135deg,#242039,#171c2d)}
+.streak-card{border-color:#9d6340}
+.checkline{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--muted);font-size:14px}.checkline input{width:20px;min-height:20px;accent-color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.reward-track span,.system-rank .rank-letter{animation:none}}

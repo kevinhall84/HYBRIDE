@@ -183,5 +183,10 @@ async function logout(){
 }
 function exportArchive(){if(env?.archive){jsonExport(env.archive.local,'hybride-conflit-local.json');jsonExport(env.archive.remote,'hybride-conflit-distant.json');}else status('Aucun conflit archivé sur cet appareil','ok');}
 function reauth(){localStorage.removeItem(ACTIVE);lock('Reconnecte-toi. Les modifications locales sont conservées.');}
-window.HybridSync={init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+async function testGarmin(){
+ if(!uid||!navigator.onLine)return 'unavailable';
+ const result=await db.functions.invoke('garmin-connect-check',{method:'POST',body:{}});
+ return result.error?'unavailable':result.data?.code||'unavailable';
+}
+window.HybridSync={testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

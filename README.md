@@ -168,3 +168,7 @@ Tests : `npm test` ; `supabase/test_v38_security.sql` uniquement sur une base de
 ## V3.8.2 — Identité visuelle
 
 Emblème hexagonal HYBRIDE sur les icônes PWA/iPhone, la connexion, la barre haute et les cartes Wrapped (écran et PNG). Aucun changement du format 11, de Supabase ou des règles sportives. Recharger l’application ; iOS peut conserver une ancienne icône pour un raccourci déjà installé.
+
+## V3.8.3 — Bleu HYBRIDE
+
+Emblème et icônes dans le cyan existant (#73C9FB), sans changement de forme ni de fonctionnement. Les anciens fichiers restent disponibles pour les clients non rechargés ; le cache est renouvelé.

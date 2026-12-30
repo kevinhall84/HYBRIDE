@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
  const self={location:{origin:'https://example.github.io'},registration:{scope:'https://example.github.io/hybride/'},addEventListener:(k,fn)=>listeners[k]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../sw.js'),'utf8'),{self,caches,URL,fetch:async()=>{throw Error('offline');},Promise});
  let p;listeners.install({waitUntil:v=>p=v});await p;
- assert(cached.has('./wrapped.js?v=3.8.3'));assert(cached.has('./vendor/supabase.js?v=3.8.3'));assert(cached.has('./sync.js?v=3.8.3'));assert(cached.has('./index.html')&&cached.has('./app.js?v=3.8.3')&&cached.has('./manifest.webmanifest'));
+ assert(cached.has('./wrapped.js?v=3.8.4'));assert(cached.has('./vendor/supabase.js?v=3.8.4'));assert(cached.has('./sync.js?v=3.8.4'));assert(cached.has('./index.html')&&cached.has('./app.js?v=3.8.4')&&cached.has('./manifest.webmanifest'));
  assert(cached.has('./icons/emblem-blue.svg')&&cached.has('./icons/hybride-blue-apple.png')&&cached.has('./icons/hybride-blue-512.png'));
  listeners.activate({waitUntil:v=>p=v});await p;assert(init['hybride-v0']);assert(!init['another-app']);
  listeners.fetch({request:{method:'GET',mode:'navigate',url:'https://example.github.io/hybride/'},respondWith:v=>p=v});assert.equal(await p,'cached:./index.html');

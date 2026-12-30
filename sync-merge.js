@@ -26,7 +26,7 @@ function equivalent(k,a,b){
 }
 function merge(base,local,remote,choices={}){
  const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
- const out={version:5,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ const out={version:6,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
  for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
   const b=B.get(k),l=L.get(k),r=R.get(k);let v;
   if(equivalent(k,l,r))v=r??l;

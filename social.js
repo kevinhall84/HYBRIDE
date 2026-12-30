@@ -21,7 +21,7 @@ function summary(state,today=C.isoDate()){
  const score=C.calculate(state,today),ts=titles(state,today);
  const weeks=Object.values(score.weeks).sort((a,b)=>a.week.localeCompare(b.week)).slice(-9).map(w=>({week:w.week,progress:C.completion(w),valid:w.valid,paused:w.paused,
  strength:Math.min(w.muscu,7),run:Math.min(w.run,7),other:Math.min(w.other,7),targets:{strength:w.targets.strength,run:w.targets.run,other:w.targets.other}}));
- return {display_name:state.profile.name,rank:score.rank.name,title:ts.find(t=>t.id===state.profile.equipped&&t.unlocked)?.name||'',weeks};
+ return {visibility:'circle',display_name:state.profile.name,rank:score.rank.name,title:ts.find(t=>t.id===state.profile.equipped&&t.unlocked)?.name||'',weeks};
 }
 function pact(a,b,today=C.isoDate()){
  const current=C.weekOf(today),map=new Map(b.filter(w=>w.week<current).map(w=>[w.week,w]));

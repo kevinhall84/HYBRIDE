@@ -75,3 +75,5 @@
 .friend-avatar{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border:1px solid #588d79;background:#203b38;border-radius:12px;font-size:21px;font-weight:800;color:var(--accent)}
 .friend-info{min-width:0;flex:1;display:grid;gap:5px}.friend-info strong{overflow-wrap:anywhere}.friend-code-small{overflow-wrap:anywhere;display:block;font-size:10px}.friend-info p{margin:0}.friend-info .bar{margin-top:2px}
 @media(max-width:350px){.quick-grid button{font-size:11px}.title-grid{gap:6px}.trophy{padding:9px}.choice{padding:7px 5px}}
+/* V3.1: generous wrapping for multiple history actions on small screens. */
+@media(max-width:420px){.list-row:has([data-action="repeat-activity"]),.list-row:has([data-action="repeat-run"]){flex-wrap:wrap}.list-row:has([data-action="repeat-activity"]) .row-meta,.list-row:has([data-action="repeat-run"]) .row-meta{flex-basis:100%}.duration-pills button{overflow-wrap:anywhere;padding-inline:5px}}

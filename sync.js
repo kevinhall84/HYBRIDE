@@ -99,24 +99,9 @@ async function socialAccount(){
 }
 async function friends(){
  const {g,account}=await socialAccount();
- const [links,shares]=await Promise.all([
-  db.from('hybride_friendships').select('id,requester,recipient,status,created_at'),
-  db.from('hybride_shared_progress').select('user_id,display_name,rank,title,weeks,updated_at')
- ]);
+ const shares=checked(await db.from('hybride_shared_progress').select('user_id,display_name,rank,title,weeks,updated_at,visibility').eq('visibility','circle'));
  if(g!==generation)throw Error('Session terminée.');
- return {account,links:checked(links)||[],shares:checked(shares)||[]};
-}
-async function requestFriend(code){
- const {g,account}=await socialAccount();code=code.trim().toLowerCase();
- if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(code)||code===account)throw Error('Code ami invalide.');
- if(g!==generation)throw Error('Session terminée.');
- checked(await db.from('hybride_friendships').insert({requester:account,recipient:code}));
-}
-async function friendAction(id,action){
- const {g,account}=await socialAccount();if(g!==generation)throw Error('Session terminée.');
- const q=db.from('hybride_friendships');
- if(action==='accept')checked(await q.update({status:'accepted'}).eq('id',id).eq('recipient',account).eq('status','pending').select('id').single());
- else checked(await q.delete().eq('id',id).select('id').single());
+ return {account,shares:shares||[]};
 }
 async function history(){
  if(!uid||!navigator.onLine)throw Error('Connexion requise pour consulter les sauvegardes.');
@@ -198,5 +183,5 @@ async function logout(){
 }
 function exportArchive(){if(env?.archive){jsonExport(env.archive.local,'hybride-conflit-local.json');jsonExport(env.archive.remote,'hybride-conflit-distant.json');}else status('Aucun conflit archivé sur cet appareil','ok');}
 function reauth(){localStorage.removeItem(ACTIVE);lock('Reconnecte-toi. Les modifications locales sont conservées.');}
-window.HybridSync={init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,requestFriend,friendAction,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+window.HybridSync={init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

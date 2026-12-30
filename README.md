@@ -103,3 +103,12 @@ Objectif 65 kg, historique et courbe. Une mesure par date. Aucun XP pour une pes
 - Pour inviter un deuxième sportif, créer son compte confirmé dans Supabase > Authentication > Users, sans ouvrir les inscriptions publiques. L'administrateur ajoute ensuite son identifiant à `public.hybride_members` (cf. commentaire dans `supabase/v30_multiuser.sql`). Il n'est pas nécessaire de communiquer le mot de passe à HYBRIDE ou à GitHub.
 - Déploiement : appliquer une seule fois `supabase/v30_multiuser.sql`, puis `supabase/v301_share_validation.sql`, avant la publication du client. Ne jamais exposer de clé Supabase secrète. Les nouveaux comptes et les données sociales sont soumis à une liste d'autorisation et à RLS.
 - Garmin : import manuel FIT en course maintenu. La Personal API officielle mérite un test, mais l'activation automatique exige une validation de ses conditions pour l'usage privé collaboratif, des clés personnelles et une architecture côté serveur sécurisée. Aucun secret Garmin n'est inclus dans ce client.
+
+## V3.1 — cercle privé et activités réutilisables
+
+- Les courses et autres sports peuvent être repris depuis l'historique : une nouvelle saisie est préremplie avec la date du jour, sans modifier l'ancienne entrée. La validation reste obligatoire. Aucune table de modèles ni duplication de données n'est nécessaire.
+- Le journal utilise désormais le format 6. Les profils V5 conservent leurs données, leurs objectifs et leurs titres ; le partage est remis à désactivé afin de demander un consentement distinct pour le cercle.
+- Le cercle remplace les invitations d'amitié : tout compte approuvé est membre du cercle. Le résumé des utilisateurs qui activent explicitement le partage devient visible aux autres membres approuvés. Les anciens résumés à visibilité `friends` ne sont pas élargis.
+- Le poids, les notes, les séries détaillées et la récupération restent exclusivement dans les journaux privés. Le classement repose sur les cibles sportives personnelles, non sur la masse corporelle.
+- Appliquer `supabase/v31_circle.sql` après les migrations V3.0 avant publication.
+- Les titres sont accessibles directement depuis l'accueil et l'onglet Progression.

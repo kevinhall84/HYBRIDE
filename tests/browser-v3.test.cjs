@@ -28,8 +28,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
     if(u.pathname.endsWith('/hybride_shared_progress')){
      if(method==='POST'){shares.set(id,post());return respond([]);}
      if(method==='DELETE'){shares.delete(id);return respond([]);}
-     const peers=new Set([id,...links.filter(l=>l.status==='accepted'&&[l.requester,l.recipient].includes(id)).map(l=>l.requester===id?l.recipient:l.requester)]);
-     return respond([...shares.values()].filter(s=>peers.has(s.user_id)));
+     return respond([...shares.values()].filter(s=>s.visibility==='circle'));
     }
     if(u.pathname.endsWith('/hybride_friendships')){
      if(method==='POST'){links.push({id:'00000000-0000-4000-8000-000000000001',...post(),status:'pending',created_at:new Date().toISOString()});return respond([]);}
@@ -44,7 +43,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   }
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,5);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,6);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
   const b=await device();
   // A legacy local file on another account must not be inherited.
   await b.page.evaluate(j=>localStorage.setItem('hybride-journal-v1',JSON.stringify(j)),old);
@@ -54,13 +53,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await b.page.locator('#profile-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   await b.page.locator('[data-tab=activities]').click();await b.page.locator('[data-action=duration][data-id="60"]').click();await b.page.locator('#activity-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   assert.equal(db.get(B).journal.activities[0].sport,'padel');assert.equal(db.get(A).journal.activities.length,0);
-  await b.page.locator('.nav [data-tab=friends]').click();await b.page.locator('#friend-form input[name=code]').fill(A);await b.page.locator('#friend-form button[type=submit]').click();await b.page.getByText('Demande envoyée',{exact:true}).first().waitFor();
-  await a.page.locator('.nav [data-tab=friends]').click();await a.page.locator('[data-action=accept-friend]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
+  // Reusing an old activity must create a new record only after confirmation.
+  await b.page.locator('[data-action=repeat-activity]').first().click();
+  assert.equal(await b.page.locator('[name=minutes]').inputValue(),'60');assert.equal(db.get(B).journal.activities.length,1);
+  await b.page.locator('[name=minutes]').fill('90');await b.page.locator('#activity-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(db.get(B).journal.activities.length,2);assert(db.get(B).journal.activities.some(a=>a.minutes===90));
+  await b.page.locator('.nav [data-tab=friends]').click();await b.page.getByText('Kévin',{exact:false}).first().waitFor();
+  await a.page.locator('.nav [data-tab=friends]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
   assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
-  await b.page.locator('[data-action=refresh-friends]').click();await b.page.getByText('Kévin',{exact:false}).first().waitFor();
+  assert.equal(links.length,0);assert.equal(await a.page.locator('#friend-form').count(),0);
   assert.equal(await a.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
-  console.log('V3 navigateur : deux comptes distincts, migration, profil, saisie rapide, invitation, partage et mobile OK');
+  console.log('V3 navigateur : deux comptes distincts, migration, profil, saisie rapide, cercle automatique, répétition, partage et mobile OK');
  }finally{await browser.close();server.close();}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1;});

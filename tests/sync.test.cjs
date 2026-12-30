@@ -13,6 +13,6 @@ l.runs=[];assert.equal(M.merge(b,l,r).conflicts.length,1);
 l=clone(base);r=clone(base);l.weights.push(weight('a',60));r.weights.push(weight('b',61));assert.equal(M.merge(null,l,r).conflicts.length,1);
 r.weights[0].kg=60;assert.equal(M.merge(null,l,r).journal.weights.length,1);assert.equal(M.merge(null,l,r).conflicts.length,0);
 l=clone(base);r=clone(base);l.runs.push({...run('a'),source:'fit',fitKey:'abc'});r.runs.push({...run('b'),source:'fit',fitKey:'abc'});assert.equal(M.merge(null,l,r).journal.runs.length,1);
-const [q1,q2]=C.questList(day).map(x=>x.id);l=clone(base);r=clone(base);l.quests[day]=[q1];r.quests[day]=[q2];r.rank='C';merged=M.merge(base,l,r);assert.equal(merged.journal.quests[day].length,2);assert.equal(merged.journal.rank,'C');
+const [q1,q2]=C.questList(day).map(x=>x.id);l=clone(base);r=clone(base);l.quests[day]=[q1];r.quests[day]=[q2];r.rank='C';merged=M.merge(base,l,r);assert.equal(merged.journal.quests[day].length,2);assert.equal(merged.journal.rank,'D');
 assert.doesNotThrow(()=>C.cleanBackup(merged.journal,day));assert(M.sameJournal(merged.journal,clone(merged.journal)));
 console.log('Fusion : ajouts, suppressions, conflits, migrations et dédoublonnage OK');

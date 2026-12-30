@@ -154,3 +154,13 @@ Dans Profil, activer explicitement « Participer aux quêtes, titres et Wrapped 
 Les données conservées en plus sont limitées : date de consentement, récompenses, titres et réactions. Pas de nouveau cron, ni de duplication du journal. Les bilans sont calculés à la demande (cache local en mémoire pendant la session). La désactivation du partage collectif supprime les données du membre des futurs calculs ainsi que ses réactions, mais conserve les récompenses obtenues. L'export individuel reste privé.
 
 Tests : `npm test` ; `supabase/test_v38_security.sql` uniquement sur une base de test isolée sans participants réels (fixtures et horloge simulée, transaction annulée).
+
+## V3.8.1 — Correctifs de fiabilité
+
+- Format 11 : rang recalculé par rejeu chronologique des semaines. Une inactivité ne retire pas un rang légitime ; une correction du journal peut le retirer. Les rangs anciens sans preuve dans le journal peuvent être ajustés.
+- Musculation : fusion Garmin uniquement si les deux heures de départ sont connues, proches (15 min) et si le rapprochement est unique. Une fusion ancienne ne peut pas être annulée automatiquement.
+- Garmin : fenêtre de 30 jours maximum avec pagination, curseur persistant, chevauchement de deux jours en rattrapage puis contrôle des sept derniers jours. La date d'activation reste le seuil absolu. Les activités envoyées avec plus de sept jours de retard nécessitent un import manuel après rattrapage.
+- Le classement est actualisé par le worker sous réserve du consentement, de la révision et du bail actif.
+- Les objectifs collectifs mensuels sont fixes (2/3/4 semaines selon le défi), même en cas de pause. Les récompenses déjà attribuées ne sont pas retirées.
+
+**Déploiement depuis V3.8** : exporter le journal, appliquer une seule fois `supabase/v381_reliability.sql`, redéployer `garmin-sync` avec les modules racine à jour, publier Pages, recharger tous les appareils. Le cron et les secrets restent inchangés. L'ancien client ne peut pas écraser le format 11.

@@ -4,7 +4,7 @@ import "./progression.js";
 import "./social.js";
 import "./notifications.js";
 import "./garmin-import.js";
-const C=(globalThis as any).HybridCore,N=(globalThis as any).HybridNotifications,G=(globalThis as any).HybridGarmin;
+const C=(globalThis as any).HybridCore,N=(globalThis as any).HybridNotifications,G=(globalThis as any).HybridGarmin,S=(globalThis as any).HybridSocial;
 const origin="https://kevinhall84.github.io",base="https://personal.connectapi.garmin.com";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
 const reply=(status:number,data:object)=>new Response(JSON.stringify(data),{status,headers});
@@ -18,22 +18,19 @@ async function rest(path:string,method="GET",body?:unknown,prefer?:string){
 }
 function keyFor(id:string){return id===Deno.env.get("GARMIN_OWNER_ID")?Deno.env.get("GARMIN_PERSONAL_KEY"):Deno.env.get("GARMIN_KEY_"+id.replaceAll("-","").toUpperCase());}
 function localDate(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
-async function retrieve(key:string,since:string,today:string){
+async function retrieve(key:string,from:string,end:string){
  const token=await fetch(base+"/personalapitoken-service/personal-api/personal-api-key/token",{method:"POST",headers:{Authorization:"ApiKey "+key},redirect:"error",signal:AbortSignal.timeout(12000)});
  if(token.status===401||token.status===403)throw Error("key_rejected");if(token.status===429)throw Error("rate_limit");if(!token.ok)throw Error("token_http_"+token.status);
  const raw=(await token.text()).trim();let access=raw;
  if(raw.startsWith("{")){const obj=JSON.parse(raw);access=obj.access_token||obj.accessToken||obj.token||"";}else if(raw.startsWith('"'))access=JSON.parse(raw);
  if(typeof access!=="string"||!access||/\s/.test(access))throw Error("token_format");
- const data:any[]=[];
- // Query only from the activation date. Strict UTC filtering is repeated in normalize().
- for(let start=0;start<1000;start+=100){
-  const search=new URLSearchParams({startDate:new Date(Date.parse(since)).toISOString().slice(0,10),endDate:today,start:String(start),limit:"100"});
+ return await G.scanPages(async(from:string,end:string,start:number)=>{
+  const search=new URLSearchParams({startDate:from,endDate:end,start:String(start),limit:"100"});
   const res=await fetch(base+"/activitylist-service/activities/search/activities?"+search,{headers:{Authorization:"Bearer "+access,Accept:"*/*"},redirect:"error",signal:AbortSignal.timeout(12000)});
-  if(res.status===429)throw Error("rate_limit");if(res.status===204)break;if(!res.ok)throw Error("activities_http_"+res.status);
+  if(res.status===429)throw Error("rate_limit");if(res.status===204)return [];if(!res.ok)throw Error("activities_http_"+res.status);
   const content=await res.json();const rows=Array.isArray(content)?content:Array.isArray(content?.activities)?content.activities:content===null?[]:null;
-  if(!rows)throw Error("activities_format");data.push(...rows);if(rows.length<100)break;if(start===900)throw Error("api_error");
- }
- return data;
+  if(!rows)throw Error("activities_format");return rows;
+ },from,end);
 }
 async function syncOne(id:string,connection:any){
  if(!connection?.enabled)return {code:"not_enabled"};
@@ -41,22 +38,22 @@ async function syncOne(id:string,connection:any){
  const now=new Date().toISOString(),lease=new Date(Date.now()+4*60000).toISOString();
  const claimed=await rest(table+query(id)+"&enabled=eq.true&or=(lease_until.is.null,lease_until.lt."+encodeURIComponent(now)+")","PATCH",{lease_until:lease},"return=representation");
  if(!claimed?.length)return {code:"busy"};
- let code="ok",imported=0,phase="retrieve",diagnostic="";
+ let code="ok",imported=0,phase="retrieve",diagnostic="",cursor:string|null=null;
  try{
-  const c=claimed[0],today=localDate(),rows=await retrieve(key,c.since,today);
+  const c=claimed[0],today=localDate(),win=G.scanWindow(c.since,c.scan_from,today),rows=await retrieve(key,win.from,win.end);
   phase="journal";for(let tries=0;tries<3;tries++){
    const jr=await rest("/rest/v1/hybride_journal"+query(id)+"&select=journal,revision");
    if(!jr?.length){code="not_enabled";break;}
    phase="validate";const prior=C.cleanBackup(jr[0].journal,today),out=G.ingest(prior,rows,c.since,today);
-   if(!out.accepted&&jr[0].journal.version===C.VERSION&&jr[0].journal.runs.length===prior.runs.length&&jr[0].journal.activities.length===prior.activities.length){code="ok";break;}
+   if(!out.accepted&&jr[0].journal.version===C.VERSION&&jr[0].journal.runs.length===prior.runs.length&&jr[0].journal.activities.length===prior.activities.length){phase="summary";await rest("/rest/v1/rpc/hybride_garmin_publish_summary","POST",{owner_id:id,expected_revision:jr[0].revision,payload:S.summary(prior,today)});cursor=win.next;code="ok";break;}
    const next=out.journal;N.collect(prior,next,today);next.rank=C.calculate(next,today).rank.name;
    // Optimistic journal write, same revision guard as the browser.
    phase="save";const saved=await rest("/rest/v1/hybride_journal"+query(id)+"&revision=eq."+jr[0].revision,"PATCH",{journal:next},"return=representation");
-   if(saved?.length){imported=next.runs.length+next.activities.length-prior.runs.length-prior.activities.length;break;}
+   if(saved?.length){imported=next.runs.length+next.activities.length-prior.runs.length-prior.activities.length;phase="summary";await rest("/rest/v1/rpc/hybride_garmin_publish_summary","POST",{owner_id:id,expected_revision:saved[0].revision,payload:S.summary(C.cleanBackup(saved[0].journal,today),today)});cursor=win.next;break;}
    if(tries===2)code="busy";
   }
- }catch(e){const msg=(e as Error).message;code=["key_rejected","rate_limit"].includes(msg)?msg:"api_error";diagnostic=phase+":"+(/^(token_http_|activities_http_)\d{3}$/.test(msg)||["token_format","activities_format","database"].includes(msg)?msg:(e as Error).name);console.warn("HYBRIDE Garmin diagnostic:",diagnostic);}
- finally{await rest(table+query(id)+"&lease_until=eq."+encodeURIComponent(lease),"PATCH",{lease_until:null,last_check:new Date().toISOString(),status:code,last_imported:Math.max(0,imported),diagnostic});}
+ }catch(e){const msg=(e as Error).message;code=["key_rejected","rate_limit"].includes(msg)?msg:"api_error";diagnostic=phase+":"+(/^(token_http_|activities_http_)\d{3}$/.test(msg)||["token_format","activities_format","activities_repeated_page","activities_window_limit","database"].includes(msg)?msg:(e as Error).name);console.warn("HYBRIDE Garmin diagnostic:",diagnostic);}
+ finally{await rest(table+query(id)+"&lease_until=eq."+encodeURIComponent(lease),"PATCH",{lease_until:null,last_check:new Date().toISOString(),status:code,last_imported:Math.max(0,imported),diagnostic,...(cursor?{scan_from:cursor}:{})});}
  return {code,imported:Math.max(0,imported),since:connection.since,last_check:new Date().toISOString(),diagnostic};
 }
 Deno.serve(async(req:Request)=>{
@@ -82,7 +79,7 @@ Deno.serve(async(req:Request)=>{
   if(!keyFor(id))return reply(200,{code:"not_configured"});
   if(action==="enable"){
    if(!c){const created=await rest(table,"POST",{user_id:id},"return=representation");c=created[0];}
-   else if(!c.enabled){await rest(table+query(id),"PATCH",{enabled:true,since:new Date().toISOString(),status:"enabled"});}
+   else if(!c.enabled){await rest(table+query(id),"PATCH",{enabled:true,since:new Date().toISOString(),scan_from:null,status:"enabled"});}
    return reply(200,{code:"enabled",since:c.enabled?c.since:new Date().toISOString()});
   }
   if(action==="sync")return reply(200,await syncOne(id,c));

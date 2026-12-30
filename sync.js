@@ -1,12 +1,12 @@
 /* HYBRIDE V2 • Supabase Auth + optimistic versioned journal, offline cache. */
 'use strict';
 (()=>{
-const C=window.HybridCore,M=window.HybridMerge,S=window.HybridSocial;
+const C=window.HybridCore,M=window.HybridMerge,S=window.HybridSocial,N=window.HybridNotifications,Q=window.HybridCircle;
 const URL='https://kmxjoksepfifchopocfn.supabase.co',KEY='sb_publishable_teBHssy27qeJxDCS4A2Mow_BAegEKO-';
 const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'hybride-auth-v2'}});
 const V1='hybride-journal-v1',ACTIVE='hybride-active-v2',prefix='hybride-journal-v2:',table='hybride_journal';
 const $=id=>document.getElementById(id);
-let uid=null,env=null,raw=null,callbacks={},busy=false,conflict=null,scheduled=0,interval=0,changed=false,generation=0,published=null;
+let uid=null,env=null,raw=null,callbacks={},busy=false,conflict=null,scheduled=0,interval=0,changed=false,generation=0,published=null,circleCache=null,circleChecked=0,circlePending=null;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const valid=x=>C.cleanBackup(x,C.isoDate());
 const key=()=>prefix+uid;
@@ -38,10 +38,21 @@ function checked(result){if(result.error)throw result.error;return result.data;}
 function dirty(){return !env?.base||!M.sameJournal(env.local,env.base);}
 function timeLabel(t){return t?new Date(t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'jamais';}
 async function finish(next,row){
- const updated=!M.sameJournal(env.local,next);
+ const previous=env.local;
+ const collectiveChanged=JSON.stringify(previous.circleAwards||[])!==JSON.stringify(next.circleAwards||[])||JSON.stringify(previous.circleTitles||[])!==JSON.stringify(next.circleTitles||[]);
+ if(collectiveChanged){const annotated=clone(next);N?.collect(previous,annotated);annotated.rank=C.calculate(annotated).rank.name;if(!M.sameJournal(annotated,next)){next=annotated;changed=true;}}
+ const updated=!M.sameJournal(previous,next);
  write({...env,local:next,base:clone(row.journal),revision:row.revision,lastSync:row.updated_at,legacy:false});
  conflict=null;if(updated)callbacks.state(clone(next));
  const g=generation,savedRaw=raw;await publishSummary(next,g,uid);
+ if(next.profile.circleSharing&&g===generation&&raw===savedRaw){
+  try{const c=await circle(false);if(g===generation&&raw===savedRaw){
+   if(JSON.stringify(c.awards||[])!==JSON.stringify(next.circleAwards||[])||JSON.stringify(c.titles||[])!==JSON.stringify(next.circleTitles||[]))changed=true;
+   const news=Q?.notificationEntries(next,c)||[];
+   if(news.length){const updated={...next,notifications:[...next.notifications,...news]};setLocal(updated);callbacks.state(clone(updated));}
+   callbacks.circle?.(c);
+  }}catch(e){if(g===generation)console.warn('HYBRIDE cercle:',e.code||e.message);}
+ }else if(!next.profile.circleSharing){circleCache=null;circleChecked=0;callbacks.circle?.(null);}
  if(g===generation&&raw===savedRaw)status('Synchronisé · '+timeLabel(env.lastSync),'ok');
 }
 async function sync(){
@@ -63,12 +74,14 @@ async function sync(){
     if(result.conflicts.length){conflict={row,conflicts:result.conflicts,local:clone(env.local),base:env.base};status('Conflit · choisir les données','error');return;}
     next=result.journal;
    }
-   next=valid(next);next.rank=C.calculate(next).rank.name;
+   next=valid(next);
+   if(JSON.stringify(env.local.circleAwards||[])!==JSON.stringify(next.circleAwards||[])||JSON.stringify(env.local.circleTitles||[])!==JSON.stringify(next.circleTitles||[]))N?.collect(env.local,next);
+   next.rank=C.calculate(next).rank.name;
    if(row.format===C.VERSION&&M.sameJournal(next,row.journal)){await finish(next,row);return;}
    const saved=cleanRemote(checked(await db.from(table).update({journal:next}).eq('user_id',account).eq('revision',row.revision).select('journal,revision,updated_at').maybeSingle()));
    if(g!==generation)return;
    if(!saved||raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
-   await finish(next,saved);
+   await finish(saved.journal,saved);
   }else{
    if(env.base)throw Error('Journal distant absent : sauvegarde locale conservée.');
    const result=await db.from(table).insert({user_id:account,journal:next}).select('journal,revision,updated_at').single();
@@ -76,7 +89,7 @@ async function sync(){
    const saved=cleanRemote(checked(result));
    if(g!==generation)return;
    if(raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
-   await finish(next,saved);
+   await finish(saved.journal,saved);
   }
  }catch(e){if(g===generation){status('Non synchronisé · réessayer','error');console.warn('HYBRIDE sync:',e.code||e.message);}}
  finally{busy=false;if(changed&&uid)schedule(600);}
@@ -97,13 +110,30 @@ async function socialAccount(){
  if(g!==generation||session?.user.id!==account)throw Error('Session terminée.');
  return {g,account};
 }
+async function circle(force=false){
+ const {g,account}=await socialAccount();
+ if(!force&&circleCache&&Date.now()-circleChecked<120000)return circleCache;
+ if(circlePending)return circlePending;
+ const promise=(async()=>{const result=checked(await db.rpc('hybride_circle_snapshot'));if(g!==generation||account!==uid)throw Error('Session terminée.');
+  const c=result&&typeof result==='object'&&!Array.isArray(result)?result:{enabled:false,awards:[],titles:[]};
+  circleCache=c;circleChecked=Date.now();return c;
+ })();circlePending=promise;
+ try{return await promise;}finally{if(circlePending===promise)circlePending=null;}
+}
+async function react(recipient,event,reaction){
+ const {g}=await socialAccount();checked(await db.rpc('hybride_circle_react',{recipient_id:recipient,event_id:event,reaction}));if(g!==generation)throw Error('Session terminée.');
+ circleChecked=0;return circle(true);
+}
 async function friends(){
  const {g,account}=await socialAccount();
  const shares=checked(await db.from('hybride_shared_progress').select('user_id,display_name,rank,title,weeks,updated_at,visibility,feed').eq('visibility','circle'));
  if(g!==generation)throw Error('Session terminée.');
  const cheers=checked(await db.from('hybride_cheers').select('sender,recipient,week').eq('week',C.weekOf(C.isoDate())));
  if(g!==generation)throw Error('Session terminée.');
- return {account,shares:shares||[],cheers:cheers||[]};
+ let collective=null;
+ if(env?.local?.profile?.circleSharing)try{collective=await circle(true);}catch(e){console.warn('HYBRIDE cercle:',e.code||e.message);}
+ if(g!==generation)throw Error('Session terminée.');
+ return {account,shares:shares||[],cheers:cheers||[],collective};
 }
 async function cheer(recipient){
  const {g,account}=await socialAccount();if(recipient===account)throw Error('Encourage un autre membre.');
@@ -155,7 +185,7 @@ async function unlock(id){
  schedule();clearInterval(interval);interval=setInterval(sync,20000);
 }
 function lock(message=''){
- generation++;uid=null;env=null;raw=null;conflict=null;published=null;clearTimeout(scheduled);clearInterval(interval);
+ generation++;circleCache=null;circleChecked=0;circlePending=null;uid=null;env=null;raw=null;conflict=null;published=null;clearTimeout(scheduled);clearInterval(interval);
  $('app').hidden=true;$('login-gate').hidden=false;$('login-message').textContent=message;
  if($('sync-dialog').open)$('sync-dialog').close();
  callbacks.lock?.();
@@ -201,5 +231,5 @@ async function garmin(action){
  if(result.error)throw result.error;if(action==='sync'||action==='enable')schedule(300);
  return result.data;
 }
-window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,cheer,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,cheer,circle,react,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

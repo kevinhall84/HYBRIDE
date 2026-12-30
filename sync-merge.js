@@ -4,7 +4,7 @@
 const clone=x=>JSON.parse(JSON.stringify(x));
 function stable(v){if(v===undefined)return 'undefined';if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(stable).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';}
 const equal=(a,b)=>stable(a)===stable(b);
-const order=['D','C','B','A','S'];
+const order=['D','D+','C','C+','B','B+','A','A+','S','SS'];
 const rank=(a,b)=>order[Math.max(order.indexOf(a),order.indexOf(b),0)];
 function entries(s){
  const m=new Map();if(!s)return m;
@@ -27,7 +27,7 @@ function equivalent(k,a,b){
 }
 function merge(base,local,remote,choices={}){
  const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
- const out={version:9,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],personalGoals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ const out={version:10,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],personalGoals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
  for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
   const b=B.get(k),l=L.get(k),r=R.get(k);let v;
   if(equivalent(k,l,r))v=r??l;
@@ -60,9 +60,11 @@ function merge(base,local,remote,choices={}){
   const old=ns.get(n.id);ns.set(n.id,{...(old||n),read:!!(old?.read||n.read)});
  }
  out.notifications=[...ns.values()].sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id));
+ // The remote server ledger wins; a local cache never invents collective rewards.
+ out.circleAwards=clone(remote.circleAwards||[]);out.circleTitles=clone(remote.circleTitles||[]);
  out.garminSeen=[...new Set([...(base?.garminSeen||[]),...(local.garminSeen||[]),...(remote.garminSeen||[])])].sort();
  return {journal:out,conflicts};
 }
-function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal(a.weightBaseline??null,b.weightBaseline??null)&&equal(a.weightAwards??[],b.weightAwards??[])&&equal((a.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)),(b.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)))&&equal((a.garminSeen||[]).slice().sort(),(b.garminSeen||[]).slice().sort())&&equal([...entries(a)].sort(),[...entries(b)].sort());}
+function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal(a.circleAwards||[],b.circleAwards||[])&&equal(a.circleTitles||[],b.circleTitles||[])&&equal(a.weightBaseline??null,b.weightBaseline??null)&&equal(a.weightAwards??[],b.weightAwards??[])&&equal((a.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)),(b.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)))&&equal((a.garminSeen||[]).slice().sort(),(b.garminSeen||[]).slice().sort())&&equal([...entries(a)].sort(),[...entries(b)].sort());}
 return {merge,sameJournal};
 });

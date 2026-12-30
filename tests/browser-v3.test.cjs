@@ -4,6 +4,7 @@ const {chromium}=require('playwright'),C=require('../core');
 const root=path.join(__dirname,'..'),A='12345678-1234-4234-8234-123456789abc',B='12345678-1234-4234-8234-123456789abd';
 const today=C.isoDate(),old={...C.fresh(today),version:4};old.weights.push({id:'private',date:today,kg:60});
 const previousMonthDay=C.addDays(today.slice(0,7)+'-01',-1);old.createdWeek=C.weekOf(previousMonthDay);old.runs.push({id:'old-run',date:previousMonthDay,distance:5,duration:1800,rpe:0,note:'',source:'manual',fitKey:''});
+const reactions=[];
 const db=new Map([[A,{journal:old,revision:1,updated_at:new Date().toISOString()}]]),shares=new Map(),links=[],cheers=[];
 const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 function session(id){return {access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock',token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh-'+id,user:{id,aud:'authenticated',role:'authenticated',email:id===A?'a@example.invalid':'b@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()}};}
@@ -31,6 +32,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
      if(method==='DELETE'){shares.delete(id);return respond([]);}
      return respond([...shares.values()].filter(s=>s.visibility==='circle'));
     }
+    if(u.pathname.endsWith('/rpc/hybride_circle_snapshot')){
+     const members=[...db.entries()].filter(([id,r])=>r.journal.profile?.circleSharing);
+     if(!members.some(([m])=>m===id))return respond({enabled:false,awards:[],titles:[]});
+     const events=members.flatMap(([owner,r])=>(r.journal.activities||[]).length?[{owner,event:'activity:'+today+':padel',day:today,kind:'activity',code:'padel',n:r.journal.activities.length,reactions:reactions.filter(x=>x.recipient===owner).map(x=>({emoji:x.emoji,count:1,mine:x.sender===id}))}]:[]);
+     return respond({enabled:true,members:members.length,since:previousMonthDay,awards:[],titles:[],quest:{month:today.slice(0,7),xp:100,done:0,target:2,available:4},total:{weeks:0,activities:events.length,quests:0},months:[{key:previousMonthDay.slice(0,7),activities:2,sports:{run:2},shared_weeks:1,sport_xp:200,quests:0,bonus_xp:0,titles:0,reactions:0}],events,received:reactions.filter(x=>x.recipient===id)});
+    }
+    if(u.pathname.endsWith('/rpc/hybride_circle_react')){
+     const v=post(),i=reactions.findIndex(x=>x.sender===id&&x.recipient===v.recipient_id&&x.event===v.event_id);
+     if(i>=0)reactions.splice(i,1);
+     if(v.reaction)reactions.push({sender:id,recipient:v.recipient_id,event:v.event_id,emoji:v.reaction,created_at:new Date().toISOString()});
+     return respond(null);
+    }
     if(u.pathname.endsWith('/hybride_cheers')){
      if(method==='POST'){const v=post();if(cheers.some(c=>c.sender===v.sender&&c.recipient===v.recipient&&c.week===v.week))return respond({code:'23505'},409);cheers.push(v);return respond([],201);}
      return respond(cheers.filter(c=>c.sender===id||c.recipient===id));
@@ -47,8 +60,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    await page.goto(url);return {ctx,page,errors};
   }
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,9);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form input[name=circleSharing]').check();await p.locator('#profile-form input[name=feedSharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,10);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
   await a.page.locator('.nav [data-tab=home]').click();await a.page.locator('[data-action=wrapped-open]').first().click();await a.page.locator('.wrapped-slide').waitFor();
   await a.page.locator('[data-action=wrapped-next]').click();assert.match(await a.page.locator('.wrapped-slide').innerText(),/DISCIPLINES/);
   await a.page.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined,configurable:true}));
@@ -63,7 +76,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await b.page.evaluate(j=>localStorage.setItem('hybride-journal-v1',JSON.stringify(j)),old);
   await login(b,'b@example.invalid');assert.equal(db.get(B).journal.weights.length,0);assert.equal(db.get(B).journal.profile.configured,false);
   await b.page.locator('button[data-tab=profile]').click();await b.page.locator('[name=name]').fill('Camille');
-  await b.page.locator('[name=sport][value=padel]').check();await b.page.locator('[name=equipment][value=band]').check();await b.page.locator('[name=strength]').fill('1');await b.page.locator('[name=run]').fill('0');await b.page.locator('[name=other]').fill('1');await b.page.locator('[name=sharing]').check();await b.page.locator('[name=feedSharing]').check();
+  await b.page.locator('[name=sport][value=padel]').check();await b.page.locator('[name=equipment][value=band]').check();await b.page.locator('[name=strength]').fill('1');await b.page.locator('[name=run]').fill('0');await b.page.locator('[name=other]').fill('1');await b.page.locator('[name=sharing]').check();await b.page.locator('[name=feedSharing]').check();await b.page.locator('[name=circleSharing]').check();
   await b.page.locator('#profile-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   await b.page.locator('[data-tab=activities]').click();await b.page.locator('[data-action=duration][data-id="60"]').click();await b.page.locator('#activity-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   assert.equal(db.get(B).journal.activities[0].sport,'padel');assert.equal(db.get(A).journal.activities.length,0);
@@ -77,6 +90,20 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
   assert.equal(links.length,0);
   assert.match(await a.page.locator('#main').innerText(),/Padel/);
+  await a.page.locator('[data-action=react][data-emoji="🔥"]').first().click();
+  await a.page.locator('[data-action=react][data-emoji="🔥"][aria-pressed=true]').first().waitFor();
+  assert.equal(reactions.length,1);
+  await a.page.locator('[data-action=react][data-emoji="🔥"][aria-pressed=true]').first().click();
+  await a.page.locator('[data-action=react][data-emoji="🔥"][aria-pressed=false]').first().waitFor();assert.equal(reactions.length,0);
+  await a.page.locator('[data-action=react][data-emoji="👏"]').first().click();
+  await a.page.locator('[data-action=react][data-emoji="👏"][aria-pressed=true]').first().waitFor();
+  await a.page.locator('[data-tab=wrappedArchive]').first().click();
+  await a.page.locator('[data-action=circle-wrapped-open]').first().click();
+  await a.page.locator('.wrapped-slide').waitFor();assert.match(await a.page.locator('.wrapped-slide').innerText(),/NOTRE HISTOIRE/);
+  const collectiveDownload=a.page.waitForEvent('download');await a.page.locator('[data-action=wrapped-share]').click();assert.match((await collectiveDownload).suggestedFilename(),/^hybride-wrapped-cercle-/);
+  await a.page.locator('#dialog [data-action=dialog-close]').click();
+  await a.page.locator('.nav [data-tab=friends]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
+
   await a.page.locator('[data-action=cheer]').click();await a.page.getByRole('button',{name:'Envoyé ✓'}).waitFor();assert.equal(cheers.length,1);
   await b.page.locator('[data-action=refresh-friends]').click();await b.page.getByText('1 reçu(s) cette semaine',{exact:false}).waitFor();
   await b.page.locator('.nav [data-tab=progression]').click();await b.page.locator('[data-tab=calendar]').click();await b.page.locator('[data-action=calendar-day][data-id="'+today+'"]').click();await b.page.locator('#dialog').getByText('Padel',{exact:true}).first().waitFor();await b.page.locator('#dialog [data-action=dialog-close]').click();

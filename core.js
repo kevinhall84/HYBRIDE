@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=4, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
+const DAY=86400000, VERSION=5, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -29,11 +29,52 @@ B:{title:'Unilatéral & gainage',description:'Un complément à A pour travaille
 {id:'calf',name:'Mollets debout',sets:2,reps:'12–20',defaultReps:15,load:'charge totale',tip:'Montée et descente lentes. Appui si besoin.'}]}
 };
 const LEGACY_ROW={id:'rowone',name:'Rowing unilatéral',sets:3,reps:'8–12 / côté',defaultReps:10,load:'haltère',tip:'Appui stable, éviter la rotation du tronc.'};
-function planExercises(plan,record={}){
- const list=PLANS[plan].exercises;
- if(plan!=='B'||!Object.hasOwn(record,'rowone'))return list;
- return list.flatMap(e=>e.id==='row'?(Object.hasOwn(record,'row')?[e,LEGACY_ROW]:[LEGACY_ROW]):[e]);
+const EXTRA_EXERCISES=[
+ {id:'bodySquat',name:'Squat au poids du corps',sets:3,reps:'10–15',defaultReps:12,load:'sans charge',tip:'Descente contrôlée.',equipment:'body'},
+ {id:'bodyPush',name:'Pompes classiques ou inclinées',sets:3,reps:'6–12',defaultReps:8,load:'sans charge',tip:'Adapte la hauteur de l’appui.',equipment:'body'},
+ {id:'bodyLunge',name:'Fentes arrière',sets:3,reps:'8–12 / jambe',defaultReps:8,load:'sans charge',tip:'Équilibre et contrôle.',equipment:'body'},
+ {id:'bodyBridge',name:'Pont fessier',sets:3,reps:'10–15',defaultReps:12,load:'sans charge',tip:'Pousse par les talons.',equipment:'body'},
+ {id:'proneW',name:'Élévations W au sol',sets:2,reps:'8–12',defaultReps:10,load:'sans charge',tip:'Resserre les omoplates sans forcer. Ne remplace pas un tirage chargé.',equipment:'body'},
+ {id:'birdDog',name:'Bird dog',sets:2,reps:'8–12 / côté',defaultReps:8,load:'sans charge',tip:'Contrôle du bassin.',equipment:'body'},
+ {id:'bandRow',name:'Rowing élastique',sets:3,reps:'8–15',defaultReps:10,load:'sans charge',tip:'Vérifie la fixation de l’élastique.',equipment:'band'},
+ {id:'pullup',name:'Tractions',sets:3,reps:'4–8',defaultReps:5,load:'lest',tip:'Amplitude contrôlée ; assistance si nécessaire.',equipment:'pullup'},
+ {id:'bench',name:'Développé couché',sets:3,reps:'8–12',defaultReps:8,load:'charge totale',tip:'Utilise des sécurités adaptées.',equipment:'gym'},
+ {id:'legpress',name:'Presse à cuisses',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Amplitude confortable.',equipment:'gym'},
+ {id:'cableRow',name:'Tirage horizontal',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Dos stable.',equipment:'gym'},
+ {id:'latPull',name:'Tirage vertical',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Tire devant la poitrine.',equipment:'gym'},
+ {id:'legCurl',name:'Leg curl',sets:3,reps:'10–15',defaultReps:12,load:'charge affichée',tip:'Contrôle le retour.',equipment:'gym'},
+ {id:'machinePress',name:'Développé épaules machine',sets:2,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Règle le siège.',equipment:'gym'}
+];
+const CATALOG=Object.fromEntries([...PLANS.A.exercises,...PLANS.B.exercises,LEGACY_ROW,...EXTRA_EXERCISES].map(e=>[e.id,e]));
+const SPORTS={padel:'Padel',tennis:'Tennis',ski:'Ski',cycling:'Vélo',swimming:'Natation',hiking:'Randonnée',walking:'Marche',yoga:'Yoga / mobilité',other:'Autre sport'};
+const EQUIPMENT={body:'Poids du corps',dumbbell:'Haltères',vest:'Gilet lesté',band:'Élastiques',pullup:'Barre de traction',gym:'Salle / machines'};
+const PROGRAMS={
+ home:{A:PLANS.A.exercises.map(e=>e.id),B:PLANS.B.exercises.map(e=>e.id)},
+ body:{A:['bodySquat','bodyPush','proneW','bodyBridge','deadbug'],B:['bodyLunge','bodyPush','proneW','birdDog','calf']},
+ gym:{A:['legpress','bench','cableRow','legCurl','machinePress','deadbug'],B:['legpress','latPull','bench','legCurl','calf','birdDog']}
+};
+function equipmentFor(e){return e.equipment||(['deadbug','calf'].includes(e.id)?'body':e.id==='push'?'vest':'dumbbell');}
+function suggestedProgram(mode,equipment){
+ const list=PROGRAMS[mode]||PROGRAMS.body;
+ const allowed=new Set(['body',...equipment]);
+ const substitutes={goblet:'bodySquat',push:'bodyPush',row:allowed.has('band')?'bandRow':allowed.has('pullup')?'pullup':'proneW',rdl:'bodyBridge',press:'bodyPush',lunge:'bodyLunge',floorpress:'bodyPush',bridge:'bodyBridge',lateral:'proneW'};
+ return Object.fromEntries(['A','B'].map(k=>[k,[...new Set(list[k].map(id=>id==='proneW'&&allowed.has('band')?'bandRow':id==='proneW'&&allowed.has('pullup')?'pullup':allowed.has(equipmentFor(CATALOG[id]))?id:substitutes[id]).filter(Boolean))]]));
 }
+function defaultProfile(legacy=true){return {name:legacy?'Kévin':'Athlète',configured:legacy,goal:'',equipment:legacy?['body','dumbbell','vest']:['body'],sports:[],plans:JSON.parse(JSON.stringify(legacy?PROGRAMS.home:PROGRAMS.body)),weightTarget:legacy?65:null,legacyWeightBonus:legacy,sharing:false,equipped:'',coopUnlocked:false};}
+function planExercises(plan,record={},profile){
+ if(!Object.hasOwn(PLANS,plan))return [];
+ const keys=Object.keys(record);
+ if(keys.length){
+  // Keep the historical exercise identities even if a program is changed later.
+  const ordered=[...PLANS[plan].exercises.map(e=>e.id),'rowone',...keys];
+  return [...new Set(ordered)].filter(k=>Object.hasOwn(record,k)&&Object.hasOwn(CATALOG,k)).map(k=>CATALOG[k]);
+ }
+ return (profile?.plans?.[plan]||PROGRAMS.home[plan]).map(id=>CATALOG[id]).filter(Boolean);
+}
+function goalsAt(state,week){
+ return [...(state.goals||[])].filter(x=>x.week<=week).sort((a,b)=>a.week.localeCompare(b.week)).at(-1)||{strength:2,run:2,other:0};
+}
+function completion(w){const t=w.targets||{strength:2,run:2,other:0};const pairs=[[w.muscu,t.strength],[w.run,t.run],[w.other||0,t.other]].filter(a=>a[1]>0);return !pairs.length||w.paused?null:Math.round(100*pairs.reduce((n,[v,target])=>n+Math.min(v/target,1),0)/pairs.length);}
 const isoDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dayNumber=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return NaN;const n=Date.parse(s+'T00:00:00Z')/DAY;return Number.isFinite(n)&&new Date(n*DAY).toISOString().slice(0,10)===s?n:NaN;};
 const fromDay=n=>new Date(n*DAY).toISOString().slice(0,10);
@@ -43,7 +84,7 @@ const weekDiff=(a,b)=>(dayNumber(a)-dayNumber(b))/7;
 const validDate=(s,today=isoDate())=>Number.isFinite(dayNumber(s))&&s>='2000-01-01'&&s<=today;
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const questList=week=>{const n=weekDiff(week,'2025-01-06');const order=[0,5,3,7,2,6,1,4];const start=((n*3)%8+8)%8;return [0,1,2].map(i=>QUESTS[order[(start+i)%8]]);};
-function fresh(today=isoDate()){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[],recovery:[]};}
+function fresh(today=isoDate(),legacy=true){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[],recovery:[],activities:[],profile:defaultProfile(legacy),goals:[]};}
 function legacyWeightBonus(weights){
  const w=[...weights].sort((a,b)=>a.date.localeCompare(b.date));if(!w.length)return {xp:0,levels:[],baseline:null,awards:[]};
  const baseline=w[0].kg,levels=[],awards=[];
@@ -69,7 +110,7 @@ function weightProgress(state,today=isoDate()){
  const weights=state.weights.filter(x=>x.date<=today).sort((a,b)=>a.date.localeCompare(b.date)),points=rollingWeights(weights,today);
  const baseline=state.weightBaseline|| (weights[0]?{date:weights[0].date,kg:weights[0].kg}:null);
  const awards=new Map((state.weightAwards||[]).filter(a=>a.date<=today).map(a=>[a.step,a]));
- if(baseline)for(let step=1;baseline.kg+step*.5<=65+1e-8;step++){
+ if(baseline&&state.profile?.legacyWeightBonus!==false)for(let step=1;baseline.kg+step*.5<=65+1e-8;step++){
   if(awards.has(step))continue;
   const target=baseline.kg+step*.5;let first=null;
   for(const p of points){if(p.date<baseline.date||p.kg+1e-8<target)continue;if(!first)first=p;else if(dayNumber(p.date)-dayNumber(first.date)>=7){awards.set(step,{step,date:p.date});break;}}
@@ -109,20 +150,21 @@ function strengthSuggestion(exercise,history){
 }
 function calculate(state,today=isoDate()){
  const current=weekOf(today), map={};
- const get=w=>map[w]||(map[w]={week:w,muscu:0,run:0,quest:0,paused:false,valid:false,raw:0,penalty:0,weight:0,xp:0});
- const pastDates=[state.createdWeek,...state.workouts.map(x=>weekOf(x.date)),...state.runs.map(x=>weekOf(x.date)),...state.weights.map(x=>weekOf(x.date)),...Object.keys(state.quests),...state.pauses,...(state.weightAwards||[]).map(x=>weekOf(x.date))].filter(w=>w<=current);
+ const get=w=>map[w]||(map[w]={week:w,muscu:0,run:0,other:0,targets:goalsAt(state,w),quest:0,paused:false,valid:false,raw:0,penalty:0,weight:0,xp:0});
+ const pastDates=[state.createdWeek,...state.workouts.map(x=>weekOf(x.date)),...state.runs.map(x=>weekOf(x.date)),...(state.activities||[]).map(x=>weekOf(x.date)),...state.weights.map(x=>weekOf(x.date)),...Object.keys(state.quests),...state.pauses,...(state.weightAwards||[]).map(x=>weekOf(x.date))].filter(w=>w<=current);
  const first=pastDates.sort()[0]||current;
  for(let w=first;w<=current;w=addDays(w,7))get(w);
  state.workouts.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).muscu++);
  state.runs.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).run++);
+ (state.activities||[]).filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).other++);
  const wb=weightProgress(state,today);
  wb.awards.forEach(x=>get(weekOf(x.date)).weight+=x.xp);
  for(const [w,arr] of Object.entries(state.quests))if(w<=current)get(w).quest=questList(w).filter(q=>arr.includes(q.id)).length;
  state.pauses.filter(w=>w<=current).forEach(w=>get(w).paused=true);
  let xp=0,validated=0,earned='D';for(const w of Object.keys(map).sort()){
-  const m=map[w];m.valid=m.muscu>=2&&m.run>=2; if(m.valid)validated++;
-  m.raw=100*Math.min(3,m.muscu)+100*Math.min(3,m.run)+100*Number(m.valid)+30*m.quest+m.weight;
-  m.penalty=w<current&&w>=state.createdWeek&&!m.paused&&m.muscu===0&&m.run===0?100:0;
+  const m=map[w],t=m.targets;m.valid=(t.strength+t.run+t.other>0)&&m.muscu>=t.strength&&m.run>=t.run&&m.other>=t.other; if(m.valid)validated++;
+  m.raw=100*Math.min(3,m.muscu)+100*Math.min(3,m.run)+100*Math.min(3,m.other)+100*Number(m.valid)+30*m.quest+m.weight;
+  m.penalty=w<current&&w>=state.createdWeek&&!m.paused&&m.muscu===0&&m.run===0&&m.other===0?100:0;
   const before=xp;xp=Math.max(0,xp+m.raw-m.penalty);m.xp=xp-before;
   const attainable=RANKS.filter(r=>xp>=r.xp&&validated>=r.weeks).at(-1).name;
   if(RANKS.findIndex(r=>r.name===attainable)>RANKS.findIndex(r=>r.name===earned))earned=attainable;
@@ -135,7 +177,7 @@ function fmtDuration(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Mat
 function fmtPace(sec,km){if(!km||!sec)return '—';const v=Math.round(sec/km);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+' /km';}
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||![1,2,3,VERSION].includes(s.version))fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,2,3,4,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -143,8 +185,8 @@ function cleanBackup(s,today=isoDate()){
  const str=(v,max)=>typeof v==='string'&&v.length<=max;
  const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
  const item=x=>{if(!x||!str(x.id,200)||!x.id||unique.has(x.id)||!validDate(x.date,today))fail('identifiant ou date incorrecte.');unique.add(x.id);};
- const workouts=s.workouts.map(x=>{item(x);if(!PLANS[x.plan]||!x.exercises||typeof x.exercises!=='object')fail('séance muscu.');
- const exercises={};for(const e of planExercises(x.plan,x.exercises)){const sets=x.exercises[e.id];if(sets===undefined)continue;if(!Array.isArray(sets)||sets.length>12)fail('séries.');
+ const workouts=s.workouts.map(x=>{item(x);if(!Object.hasOwn(PLANS,x.plan)||!x.exercises||typeof x.exercises!=='object'||Array.isArray(x.exercises))fail('séance muscu.');
+ const exercises={};if(Object.keys(x.exercises).some(k=>!Object.hasOwn(CATALOG,k)))fail('exercice inconnu.');for(const e of planExercises(x.plan,x.exercises)){const sets=x.exercises[e.id];if(sets===undefined)continue;if(!Array.isArray(sets)||sets.length>12)fail('séries.');
  exercises[e.id]=sets.map(a=>{if(!a||!num(a.reps,1,500)||!Number.isInteger(a.reps)||!num(a.load,0,500))fail('répétitions ou charge.');return {reps:a.reps,load:a.load};});}
  if(!Object.values(exercises).some(a=>a.length))fail('séance vide.');
  return {id:x.id,date:x.date,plan:x.plan,exercises,note:str(x.note,1000)?x.note:''};});
@@ -164,14 +206,27 @@ function cleanBackup(s,today=isoDate()){
   const seen=new Set();for(const a of s.weightAwards){if(!a||!Number.isInteger(a.step)||a.step<1||a.step>90||seen.has(a.step)||!validDate(a.date,today))fail('palier poids.');seen.add(a.step);weightAwards.push({step:a.step,date:a.date});}
  }
  const recovery=[],recoveryDates=new Set();
- if(s.version===VERSION&&!Array.isArray(s.recovery))fail('journal de récupération.');
+ if(s.version>=4&&!Array.isArray(s.recovery))fail('journal de récupération.');
  for(const r of s.recovery||[]){
   if(!r||!validDate(r.date,today)||recoveryDates.has(r.date)||![r.fatigue,r.soreness,r.motivation].every(n=>Number.isInteger(n)&&n>=1&&n<=5)||!(r.sleep===null||num(r.sleep,0,24))||typeof r.pain!=='boolean'||!str(r.note,500))fail('bilan récupération.');
   recoveryDates.add(r.date);recovery.push({date:r.date,fatigue:r.fatigue,soreness:r.soreness,motivation:r.motivation,sleep:r.sleep,pain:r.pain,note:r.note});
  }
  recovery.sort((a,b)=>a.date.localeCompare(b.date));
- const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery};
+ const activities=[];
+ if(s.version===VERSION&&!Array.isArray(s.activities))fail('activités multisport.');
+ for(const a of s.activities||[]){item(a);if(!Object.hasOwn(SPORTS,a.sport)||!Number.isInteger(a.minutes)||!num(a.minutes,1,10080))fail('activité multisport.');activities.push({id:a.id,date:a.date,sport:a.sport,minutes:a.minutes});}
+ let profile=defaultProfile(true),goals=[];
+ if(s.version===VERSION){
+  const p=s.profile;if(!p||!str(p.name,40)||!p.name.trim()||!str(p.goal,200)||typeof p.configured!=='boolean'||typeof p.sharing!=='boolean'||typeof p.legacyWeightBonus!=='boolean'||!str(p.equipped,60)||!(p.weightTarget===null||num(p.weightTarget,20,300)))fail('profil.');
+  const selection=(a,obj)=>Array.isArray(a)&&a.every(x=>typeof x==='string'&&Object.hasOwn(obj,x));
+  if(!selection(p.equipment,EQUIPMENT)||!selection(p.sports,SPORTS)||!p.plans||!['A','B'].every(k=>selection(p.plans[k],CATALOG)&&p.plans[k].length>=1&&p.plans[k].length<=12))fail('programme.');
+  profile={name:p.name.trim(),configured:p.configured,goal:p.goal,equipment:[...new Set(p.equipment)],sports:[...new Set(p.sports)],plans:{A:[...new Set(p.plans.A)],B:[...new Set(p.plans.B)]},weightTarget:p.weightTarget,legacyWeightBonus:p.legacyWeightBonus,sharing:p.sharing,equipped:p.equipped,coopUnlocked:p.coopUnlocked===true};
+  if(!Array.isArray(s.goals))fail('objectifs hebdomadaires.');
+  const seen=new Set();for(const g of s.goals){if(!g||!validDate(g.week,addDays(today,7))||weekOf(g.week)!==g.week||g.week<s.createdWeek||seen.has(g.week)||!['strength','run','other'].every(k=>Number.isInteger(g[k])&&num(g[k],0,7)))fail('objectifs hebdomadaires.');seen.add(g.week);goals.push({week:g.week,strength:g.strength,run:g.run,other:g.other});}
+  goals.sort((a,b)=>a.week.localeCompare(b.week));
+ }
+ const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery,activities,profile,goals};
  const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;return journal;
 }
-return {DAY,VERSION,RANKS,QUESTS,PLANS,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};
+return {DAY,VERSION,RANKS,QUESTS,PLANS,CATALOG,SPORTS,EQUIPMENT,PROGRAMS,equipmentFor,suggestedProgram,defaultProfile,goalsAt,completion,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};
 });

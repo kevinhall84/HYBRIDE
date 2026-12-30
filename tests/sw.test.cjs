@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
  const self={location:{origin:'https://example.github.io'},registration:{scope:'https://example.github.io/hybride/'},addEventListener:(k,fn)=>listeners[k]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../sw.js'),'utf8'),{self,caches,URL,fetch:async()=>{throw Error('offline');},Promise});
  let p;listeners.install({waitUntil:v=>p=v});await p;
- assert(cached.has('./vendor/supabase.js?v=2.2.1'));assert(cached.has('./sync.js?v=2.2.1'));assert(cached.has('./index.html')&&cached.has('./app.js?v=2.2.1')&&cached.has('./manifest.webmanifest'));
+ assert(cached.has('./vendor/supabase.js?v=3.0.0'));assert(cached.has('./sync.js?v=3.0.0'));assert(cached.has('./index.html')&&cached.has('./app.js?v=3.0.0')&&cached.has('./manifest.webmanifest'));
  listeners.activate({waitUntil:v=>p=v});await p;assert(init['hybride-v0']);assert(!init['another-app']);
  listeners.fetch({request:{method:'GET',mode:'navigate',url:'https://example.github.io/hybride/'},respondWith:v=>p=v});assert.equal(await p,'cached:./index.html');
  console.log('Service worker : cache, fichiers, secours hors ligne (simulation) OK');

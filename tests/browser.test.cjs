@@ -19,6 +19,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
     const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
     if(u.pathname==='/auth/v1/token')return respond(session);
     if(u.pathname==='/auth/v1/logout')return respond({},200);
+    if(u.pathname==='/rest/v1/hybride_members')return respond([ {user_id:uid} ]);
+    if(u.pathname==='/rest/v1/hybride_shared_progress')return respond([]);
+    if(u.pathname==='/rest/v1/hybride_friendships')return respond([]);
     if(u.pathname==='/rest/v1/hybride_journal_history'){if(u.searchParams.has('revision'))return respond(history.find(x=>x.revision===Number(u.searchParams.get('revision').slice(3))));return respond([...history].reverse().map(({revision,updated_at})=>({revision,updated_at})));}
     if(u.pathname==='/rest/v1/hybride_journal'){
      if(method==='GET')return respond(remote?[remote]:[]);
@@ -28,7 +31,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
     return respond({});
    });
    const page=await ctx.newPage();page.on('pageerror',e=>console.error('PAGE ERROR',e));
-   if(legacy)await page.addInitScript(s=>{if(!localStorage.getItem('hybride-journal-v1'))localStorage.setItem('hybride-journal-v1',JSON.stringify(s));},legacy);
+   if(legacy)await page.addInitScript(s=>{if(!localStorage.getItem('hybride-journal-v1')){localStorage.setItem('hybride-journal-v1',JSON.stringify(s));localStorage.setItem('hybride-active-v2','12345678-1234-4234-8234-123456789abc');}},legacy);
    await page.goto(url);await page.locator('#login-form input[name=email]').fill('test@example.invalid');await page.locator('#login-form input[name=password]').fill('mock-password');await page.getByRole('button',{name:'Me connecter'}).click();
    await page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok',{},{timeout:20000});
    return {page,ctx};

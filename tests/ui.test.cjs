@@ -6,7 +6,7 @@ const mockNode=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},t
 const main=mockNode(),toast=mockNode(),dialog={...mockNode(),open:false,showModal(){this.open=true},close(){this.open=false}},confirm=mockNode();
 let form=null;
 const doc={querySelector(q){return {'#main':main,'#toast':toast,'#dialog':dialog,'#confirm-btn':confirm,'#strength-form':form}[q]||null;},querySelectorAll(){return []},addEventListener(n,fn){listeners[n]=fn},createElement(){return mockNode()},body:mockNode()};
-const context={window:{HybridCore:C,HybridFit:F,HybridProgress:require('../progression.js'),HybridSync:{init(cb){cb.start(C.fresh(), 'test',false)},setLocal(s){store.set('hybride-journal-v2:test',JSON.stringify(s))},draftKey(){return 'hybride-draft-v2:test'}},scrollTo(){},addEventListener(n,fn){winListeners[n]=fn}},document:doc,navigator:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>0,clearTimeout(){},FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]??null}},console,Blob,URL};
+const context={window:{HybridCore:C,HybridFit:F,HybridProgress:require('../progression.js'),HybridSocial:require('../social.js'),HybridSync:{init(cb){cb.start(C.fresh(), 'test',false)},setLocal(s){store.set('hybride-journal-v2:test',JSON.stringify(s))},draftKey(){return 'hybride-draft-v2:test'}},scrollTo(){},addEventListener(n,fn){winListeners[n]=fn}},document:doc,navigator:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>0,clearTimeout(){},FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]??null}getAll(k){return this.data[k]||[]}has(k){return Object.hasOwn(this.data,k)}},console,Blob,URL};
 vm.runInNewContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
 const click=(dataset)=>listeners.click({target:{closest:()=>({dataset})}});
 const submit=(id,data,elements={})=>{form={id,data,elements};listeners.submit({target:form,preventDefault(){}});form=null;};
@@ -27,4 +27,15 @@ click({tab:'weight'});submit('weight-form',{date:C.isoDate(),kg:60.5});assert.ma
 click({tab:'home'});assert.match(main.innerHTML,/230 <small>XP/);
 const stored=JSON.parse(store.get('hybride-journal-v2:test'));assert.equal(stored.workouts.length,1);assert.equal(stored.runs.length,1);assert.equal(stored.weights.length,1);
 click({action:'settings'});assert.match(main.innerHTML,/Sauvegarde JSON/);assert.match(main.innerHTML,/20\s000/);
+click({tab:'profile'});assert.match(main.innerHTML,/Mon profil sportif/);
+submit('profile-form',{name:'Athlète ami',goal:'Régularité',equipment:['body','band'],sport:['tennis','padel'],strength:'1',run:'0',other:'2',weightTarget:''});assert.match(main.innerHTML,/Athlète ami/);
+click({tab:'program'});assert.match(main.innerHTML,/Rowing élastique/);
+submit('program-form',{planA:['bodySquat','bandRow'],planB:['bodyPush','bodyBridge']});
+click({tab:'strength'});click({action:'start',plan:'A'});assert.match(main.innerHTML,/Rowing élastique/);
+const els={date:{value:C.isoDate()},note:{value:''}};
+for(const e of [C.CATALOG.bodySquat,C.CATALOG.bandRow])for(let i=0;i<e.sets;i++){els[e.id+'-r'+i]={value:''};els[e.id+'-l'+i]={value:''};}
+els['bandRow-r0'].value='10';els['bandRow-l0'].value='0';submit('strength-form',{},els);assert.match(main.innerHTML,/Séance A/);
+click({tab:'activities'});submit('activity-form',{sport:'padel',date:C.isoDate(),minutes:'60'});assert.match(main.innerHTML,/Padel · 60 min/);
+click({tab:'titles'});assert.match(main.innerHTML,/Premier pas/);click({action:'equip-title',id:'first'});assert.match(main.innerHTML,/Équipé/);
+click({tab:'friends'});assert.match(main.innerHTML,/Classement/);assert.match(main.innerHTML,/Poids|poids/);
 console.log('Smoke tests de rendu et formulaires (DOM simulé) : OK');

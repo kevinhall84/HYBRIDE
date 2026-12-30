@@ -1,0 +1,66 @@
+/* True browser; mocked REST with per-account data and friend consent. */
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),C=require('../core');
+const root=path.join(__dirname,'..'),A='12345678-1234-4234-8234-123456789abc',B='12345678-1234-4234-8234-123456789abd';
+const today=C.isoDate(),old={...C.fresh(today),version:4};old.weights.push({id:'private',date:today,kg:60});
+const db=new Map([[A,{journal:old,revision:1,updated_at:new Date().toISOString()}]]),shares=new Map(),links=[];
+const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+function session(id){return {access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock',token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh-'+id,user:{id,aud:'authenticated',role:'authenticated',email:id===A?'a@example.invalid':'b@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()}};}
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}const ext=path.extname(f);res.setHeader('content-type',ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.html'?'text/html':ext==='.png'?'image/png':'application/json');res.end(fs.readFileSync(f));});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+ try{
+  async function device(){
+   const ctx=await browser.newContext({viewport:{width:375,height:812}});
+   await ctx.route('https://kmxjoksepfifchopocfn.supabase.co/**',async route=>{
+    const req=route.request(),u=new URL(req.url()),method=req.method(),post=()=>req.postDataJSON();
+    const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+    if(u.pathname==='/auth/v1/token'){const p=post();return respond(session(p.email==='b@example.invalid'||p.refresh_token==='mock-refresh-'+B?B:A));}
+    if(u.pathname==='/auth/v1/logout')return respond({});
+    let id;try{id=JSON.parse(Buffer.from(req.headers().authorization.split('.')[1],'base64url')).sub;}catch{}
+    if(![A,B].includes(id))return respond({message:'no auth'},401);
+    if(u.pathname.endsWith('/hybride_members'))return respond([{user_id:id}]);
+    if(u.pathname.endsWith('/hybride_journal')){
+     if(method==='GET')return respond(db.has(id)?[db.get(id)]:[]);
+     if(method==='POST'||method==='PATCH'){const p=post();const row={journal:p.journal,revision:(db.get(id)?.revision||0)+1,updated_at:new Date().toISOString()};db.set(id,row);return respond(method==='POST'?row:[row],method==='POST'?201:200);}
+    }
+    if(u.pathname.endsWith('/hybride_shared_progress')){
+     if(method==='POST'){shares.set(id,post());return respond([]);}
+     if(method==='DELETE'){shares.delete(id);return respond([]);}
+     const peers=new Set([id,...links.filter(l=>l.status==='accepted'&&[l.requester,l.recipient].includes(id)).map(l=>l.requester===id?l.recipient:l.requester)]);
+     return respond([...shares.values()].filter(s=>peers.has(s.user_id)));
+    }
+    if(u.pathname.endsWith('/hybride_friendships')){
+     if(method==='POST'){links.push({id:'00000000-0000-4000-8000-000000000001',...post(),status:'pending',created_at:new Date().toISOString()});return respond([]);}
+     if(method==='PATCH'){const l=links.find(l=>l.recipient===id&&l.status==='pending');l.status='accepted';return respond({id:l.id});}
+     if(method==='DELETE'){const pos=links.findIndex(l=>[l.requester,l.recipient].includes(id));const [l]=links.splice(pos,1);return respond({id:l.id});}
+     return respond(links.filter(l=>[l.requester,l.recipient].includes(id)));
+    }
+    return respond([]);
+   });
+   const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+   await page.goto(url);return {ctx,page,errors};
+  }
+  async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
+  async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,5);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  const b=await device();
+  // A legacy local file on another account must not be inherited.
+  await b.page.evaluate(j=>localStorage.setItem('hybride-journal-v1',JSON.stringify(j)),old);
+  await login(b,'b@example.invalid');assert.equal(db.get(B).journal.weights.length,0);assert.equal(db.get(B).journal.profile.configured,false);
+  await b.page.locator('button[data-tab=profile]').click();await b.page.locator('[name=name]').fill('Camille');
+  await b.page.locator('[name=sport][value=padel]').check();await b.page.locator('[name=equipment][value=band]').check();await b.page.locator('[name=strength]').fill('1');await b.page.locator('[name=run]').fill('0');await b.page.locator('[name=other]').fill('1');await b.page.locator('[name=sharing]').check();
+  await b.page.locator('#profile-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  await b.page.locator('[data-tab=activities]').click();await b.page.locator('[data-action=duration][data-id="60"]').click();await b.page.locator('#activity-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(db.get(B).journal.activities[0].sport,'padel');assert.equal(db.get(A).journal.activities.length,0);
+  await b.page.locator('.nav [data-tab=friends]').click();await b.page.locator('#friend-form input[name=code]').fill(A);await b.page.locator('#friend-form button[type=submit]').click();await b.page.getByText('Demande envoyée',{exact:true}).first().waitFor();
+  await a.page.locator('.nav [data-tab=friends]').click();await a.page.locator('[data-action=accept-friend]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
+  assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
+  await b.page.locator('[data-action=refresh-friends]').click();await b.page.getByText('Kévin',{exact:false}).first().waitFor();
+  assert.equal(await a.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+  console.log('V3 navigateur : deux comptes distincts, migration, profil, saisie rapide, invitation, partage et mobile OK');
+ }finally{await browser.close();server.close();}
+})().catch(err=>{console.error(err);server.close();process.exitCode=1;});

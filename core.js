@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=7, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
+const DAY=86400000, VERSION=8, RANKS=[{name:'D',xp:0,weeks:0},{name:'C',xp:2000,weeks:3},{name:'B',xp:6000,weeks:10},{name:'A',xp:12000,weeks:20},{name:'S',xp:20000,weeks:36}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -46,7 +46,7 @@ const EXTRA_EXERCISES=[
  {id:'machinePress',name:'Développé épaules machine',sets:2,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Règle le siège.',equipment:'gym'}
 ];
 const CATALOG=Object.fromEntries([...PLANS.A.exercises,...PLANS.B.exercises,LEGACY_ROW,...EXTRA_EXERCISES].map(e=>[e.id,e]));
-const SPORTS={padel:'Padel',tennis:'Tennis',ski:'Ski',cycling:'Vélo',swimming:'Natation',hiking:'Randonnée',walking:'Marche',yoga:'Yoga / mobilité',other:'Autre sport'};
+const SPORTS={strength:'Musculation (résumé)',padel:'Padel',tennis:'Tennis',ski:'Ski',cycling:'Vélo',swimming:'Natation',hiking:'Randonnée',walking:'Marche',yoga:'Yoga / mobilité',other:'Autre sport'};
 const EQUIPMENT={body:'Poids du corps',dumbbell:'Haltères',vest:'Gilet lesté',band:'Élastiques',pullup:'Barre de traction',gym:'Salle / machines'};
 const PROGRAMS={
  home:{A:PLANS.A.exercises.map(e=>e.id),B:PLANS.B.exercises.map(e=>e.id)},
@@ -84,7 +84,7 @@ const weekDiff=(a,b)=>(dayNumber(a)-dayNumber(b))/7;
 const validDate=(s,today=isoDate())=>Number.isFinite(dayNumber(s))&&s>='2000-01-01'&&s<=today;
 const id=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const questList=week=>{const n=weekDiff(week,'2025-01-06');const order=[0,5,3,7,2,6,1,4];const start=((n*3)%8+8)%8;return [0,1,2].map(i=>QUESTS[order[(start+i)%8]]);};
-function fresh(today=isoDate(),legacy=true){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[],recovery:[],activities:[],profile:defaultProfile(legacy),goals:[]};}
+function fresh(today=isoDate(),legacy=true){return {version:VERSION,createdWeek:weekOf(today),workouts:[],runs:[],weights:[],quests:{},pauses:[],rank:'D',weightBaseline:null,weightAwards:[],recovery:[],activities:[],notifications:[],garminSeen:[],profile:defaultProfile(legacy),goals:[]};}
 function legacyWeightBonus(weights){
  const w=[...weights].sort((a,b)=>a.date.localeCompare(b.date));if(!w.length)return {xp:0,levels:[],baseline:null,awards:[]};
  const baseline=w[0].kg,levels=[],awards=[];
@@ -156,7 +156,7 @@ function calculate(state,today=isoDate()){
  for(let w=first;w<=current;w=addDays(w,7))get(w);
  state.workouts.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).muscu++);
  state.runs.filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).run++);
- (state.activities||[]).filter(x=>x.date<=today).forEach(x=>get(weekOf(x.date)).other++);
+ (state.activities||[]).filter(x=>x.date<=today).forEach(x=>{const w=get(weekOf(x.date));if(x.sport==='strength')w.muscu++;else w.other++;});
  const wb=weightProgress(state,today);
  wb.awards.forEach(x=>get(weekOf(x.date)).weight+=x.xp);
  for(const [w,arr] of Object.entries(state.quests))if(w<=current)get(w).quest=questList(w).filter(q=>arr.includes(q.id)).length;
@@ -177,7 +177,7 @@ function fmtDuration(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Mat
 function fmtPace(sec,km){if(!km||!sec)return '—';const v=Math.round(sec/km);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')+' /km';}
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||![1,2,3,4,5,6,VERSION].includes(s.version))fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,2,3,4,5,6,7,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -190,8 +190,8 @@ function cleanBackup(s,today=isoDate()){
  exercises[e.id]=sets.map(a=>{if(!a||!num(a.reps,1,500)||!Number.isInteger(a.reps)||!num(a.load,0,500))fail('répétitions ou charge.');return {reps:a.reps,load:a.load};});}
  if(!Object.values(exercises).some(a=>a.length))fail('séance vide.');
  return {id:x.id,date:x.date,plan:x.plan,exercises,note:str(x.note,1000)?x.note:''};});
- const runs=s.runs.map(x=>{item(x);if(!num(x.distance,.001,1000)||!num(x.duration,1,604800)||!Number.isInteger(x.duration)||!num(x.rpe,0,10)||!Number.isInteger(x.rpe)||!['manual','fit'].includes(x.source))fail('course.');
- return {id:x.id,date:x.date,distance:x.distance,duration:x.duration,rpe:x.rpe,source:x.source,note:str(x.note,1000)?x.note:'',fitKey:str(x.fitKey,200)?x.fitKey:'',...(typeof x.startTime==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x.startTime)?{startTime:x.startTime}:{}),...(x.newRoute===true?{newRoute:true}:{})};});
+ const runs=s.runs.map(x=>{item(x);if(!num(x.distance,.001,1000)||!num(x.duration,1,604800)||!Number.isInteger(x.duration)||!num(x.rpe,0,10)||!Number.isInteger(x.rpe)||!['manual','fit','garmin'].includes(x.source))fail('course.');
+ return {id:x.id,date:x.date,distance:x.distance,duration:x.duration,rpe:x.rpe,source:x.source,note:str(x.note,1000)?x.note:'',fitKey:str(x.fitKey,200)?x.fitKey:'',...(typeof x.startTime==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x.startTime)?{startTime:x.startTime}:{}),...(x.newRoute===true?{newRoute:true}:{}),...(typeof x.garminId==='string'&&/^\d{1,24}$/.test(x.garminId)?{garminId:x.garminId}:{})};});
  const dates=new Set();const weights=s.weights.map(x=>{item(x);if(!num(x.kg,20,300)||dates.has(x.date))fail('poids ou doublon de date.');dates.add(x.date);return {id:x.id,date:x.date,kg:x.kg};});
  const quests={};for(const [w,a] of Object.entries(s.quests)){if(!validDate(w,today)||weekOf(w)!==w||!Array.isArray(a)||a.some(x=>!questList(w).some(q=>q.id===x)))fail('quêtes.');quests[w]=[...new Set(a)];}
  const pauses=[...new Set(s.pauses)];if(pauses.some(w=>!validDate(w,addDays(today,730))||weekOf(w)!==w))fail('pause.');
@@ -214,7 +214,7 @@ function cleanBackup(s,today=isoDate()){
  recovery.sort((a,b)=>a.date.localeCompare(b.date));
  const activities=[];
  if(s.version>=5&&!Array.isArray(s.activities))fail('activités multisport.');
- for(const a of s.activities||[]){item(a);if(!Object.hasOwn(SPORTS,a.sport)||!Number.isInteger(a.minutes)||!num(a.minutes,1,10080))fail('activité multisport.');activities.push({id:a.id,date:a.date,sport:a.sport,minutes:a.minutes});}
+ for(const a of s.activities||[]){item(a);if(!Object.hasOwn(SPORTS,a.sport)||!Number.isInteger(a.minutes)||!num(a.minutes,1,10080))fail('activité multisport.');activities.push({id:a.id,date:a.date,sport:a.sport,minutes:a.minutes,...(typeof a.garminId==='string'&&/^\d{1,24}$/.test(a.garminId)?{garminId:a.garminId}:{})});}
  let profile=defaultProfile(true),goals=[];
  if(s.version>=5){
   const p=s.profile;if(!p||!str(p.name,40)||!p.name.trim()||!str(p.goal,200)||typeof p.configured!=='boolean'||typeof p.sharing!=='boolean'||typeof p.legacyWeightBonus!=='boolean'||!str(p.equipped,60)||!(p.weightTarget===null||num(p.weightTarget,20,300)))fail('profil.');
@@ -225,7 +225,22 @@ function cleanBackup(s,today=isoDate()){
   const seen=new Set();for(const g of s.goals){if(!g||!validDate(g.week,addDays(today,7))||weekOf(g.week)!==g.week||g.week<s.createdWeek||seen.has(g.week)||!['strength','run','other'].every(k=>Number.isInteger(g[k])&&num(g[k],0,7)))fail('objectifs hebdomadaires.');seen.add(g.week);goals.push({week:g.week,strength:g.strength,run:g.run,other:g.other});}
   goals.sort((a,b)=>a.week.localeCompare(b.week));
  }
- const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery,activities,profile,goals};
+ const notifications=[];const notifIds=new Set();
+ for(const n of Array.isArray(s.notifications)?s.notifications:[]){
+  if(!n||!str(n.id,250)||!n.id||notifIds.has(n.id)||!str(n.title,100)||!str(n.detail,350)||!str(n.at,40)||!Number.isFinite(Date.parse(n.at))||!['activity','xp','title','record','week','rank','info'].includes(n.kind))continue;
+  notifIds.add(n.id);notifications.push({id:n.id,title:n.title,detail:n.detail,at:n.at,kind:n.kind,read:n.read===true});
+ }
+ notifications.sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id));
+ const garminSeen=[...new Set([...(Array.isArray(s.garminSeen)?s.garminSeen:[]),...runs.map(r=>r.garminId),...activities.map(a=>a.garminId)].filter(x=>typeof x==='string'&&/^\d{1,24}$/.test(x)))];
+ // Cross-source reconciliation: prefer the detailed/manual record over a Garmin summary.
+ const matchingRun=(a,b)=>a.date===b.date&&Math.abs(a.distance-b.distance)<=Math.max(.15,.03*Math.max(a.distance,b.distance))&&Math.abs(a.duration-b.duration)<=Math.max(90,.08*Math.max(a.duration,b.duration))&&(!a.startTime||!b.startTime||a.startTime===b.startTime);
+ for(let i=runs.length-1;i>=0;i--){const a=runs[i];if(a.source!=='garmin'||!a.garminId)continue;const match=runs.filter(b=>b!==a&&b.source!=='garmin'&&!b.garminId&&matchingRun(a,b));if(match.length===1){match[0].garminId=a.garminId;runs.splice(i,1);}}
+ for(let i=activities.length-1;i>=0;i--){const a=activities[i];if(!a.garminId)continue;
+  if(a.sport==='strength'&&workouts.filter(w=>w.date===a.date).length===1&&activities.filter(w=>w.date===a.date&&w.sport==='strength'&&w.garminId).length===1){activities.splice(i,1);continue;}
+  const match=activities.filter(b=>b!==a&&!b.garminId&&b.sport===a.sport&&b.date===a.date&&Math.abs(a.minutes-b.minutes)<=Math.max(2,.08*Math.max(a.minutes,b.minutes)));
+  if(match.length===1){match[0].garminId=a.garminId;activities.splice(i,1);}
+ }
+ const journal={version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery,activities,profile,goals,notifications,garminSeen};
  const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;return journal;
 }
 return {DAY,VERSION,RANKS,QUESTS,PLANS,CATALOG,SPORTS,EQUIPMENT,PROGRAMS,equipmentFor,suggestedProgram,defaultProfile,goalsAt,completion,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup};

@@ -1,0 +1,28 @@
+/* HYBRIDE Garmin mapping: summaries only, explicit UTC cutoff. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./core.js'));else root.HybridGarmin=factory(root.HybridCore);})(globalThis,C=>{
+'use strict';
+function timestamp(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(s))return NaN;const iso=s.replace(' ','T');return Date.parse(/Z$|[+-]\d\d:\d\d$/.test(iso)?iso:iso+'Z');}
+function normalize(a,since,today,now=Date.now()){
+ const id=String(a.activityId??''),start=timestamp(a.startTimeGMT),cut=Date.parse(since);
+ if(!/^\d{1,24}$/.test(id)||!Number.isFinite(cut)||!Number.isFinite(start)||start<cut||start>now)return null;
+ const local=typeof a.startTimeLocal==='string'?a.startTimeLocal:'';
+ const date=/^\d{4}-\d{2}-\d{2}[T ]/.test(local)?local.slice(0,10):new Date(start).toISOString().slice(0,10);
+ if(!C.validDate(date,today))return null;
+ const kind=String(a.activityType?.typeKey||'').toLowerCase(),duration=Math.round(Number(a.duration));
+ if(!Number.isFinite(duration)||duration<1||duration>604800)return null;
+ const base={id:'garmin-'+id,garminId:id,date};
+ if(/running|treadmill|track_run/.test(kind)){
+  const distance=Number(a.distance)/1000;if(!Number.isFinite(distance)||distance<.001||distance>1000)return null;
+  return {kind:'runs',entry:{...base,distance:+distance.toFixed(3),duration,rpe:0,note:'',source:'garmin',fitKey:'',...(local?{startTime:local.slice(11,16)}:{})}};
+ }
+ const map=[[/strength_training|strength|weight_training|weightlifting/,'strength'],[/padel/,'padel'],[/tennis/,'tennis'],[/ski|snowboard/,'ski'],[/cycling|biking|bike/,'cycling'],[/swim/,'swimming'],[/hiking|mountaineer/,'hiking'],[/walking/,'walking'],[/yoga|mobility|pilates/,'yoga']];
+ const sport=map.find(([r])=>r.test(kind))?.[1]||'other';
+ return {kind:'activities',entry:{...base,sport,minutes:Math.max(1,Math.round(duration/60))}};
+}
+function ingest(journal,activities,since,today,now=Date.now()){
+ const next=JSON.parse(JSON.stringify(journal)),seen=new Set(next.garminSeen||[]);let accepted=0;
+ for(const raw of activities){const item=normalize(raw,since,today,now);if(!item||seen.has(item.entry.garminId))continue;next[item.kind].push(item.entry);seen.add(item.entry.garminId);accepted++;}
+ next.garminSeen=[...seen];return {journal:C.cleanBackup(next,today),accepted};
+}
+return {normalize,ingest};
+});

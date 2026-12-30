@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),C=require('../core'),M=require('../sy
 const day='2026-12-28',clone=x=>JSON.parse(JSON.stringify(x));
 let old=C.fresh(day);old.version=4;delete old.profile;delete old.goals;delete old.activities;
 old.workouts.push({id:'B',date:day,plan:'B',exercises:{rowone:[{reps:10,load:6}]},note:'original'});
-const migrated=C.cleanBackup(old,day);assert.equal(migrated.version,7);assert.equal(migrated.profile.name,'Kévin');assert.deepEqual(migrated.workouts,old.workouts);assert.equal(migrated.profile.weightTarget,65);
+const migrated=C.cleanBackup(old,day);assert.equal(migrated.version,8);assert.equal(migrated.profile.name,'Kévin');assert.deepEqual(migrated.workouts,old.workouts);assert.equal(migrated.profile.weightTarget,65);
 const fresh=C.fresh(day,false);assert.equal(fresh.profile.weightTarget,null);assert.equal(fresh.profile.sharing,false);assert.equal(fresh.profile.configured,false);
 fresh.goals=[{week:day,strength:1,run:0,other:2}];fresh.workouts.push({id:'gym',date:day,plan:'A',exercises:{bench:[{reps:8,load:20}]},note:''});
 fresh.activities.push({id:'p',date:day,sport:'padel',minutes:60},{id:'s',date:day,sport:'ski',minutes:120});
@@ -22,4 +22,4 @@ assert.equal(S.pact(ws,ws.map((w,i)=>({...w,paused:i===1})),C.addDays(day,28)).c
 assert.equal(C.completion({...C.calculate(clean,day).current,paused:true}),null);
 console.log('V3 : migration sans perte, profils, objectifs, multisport, records, fusion, partage minimal et quêtes OK');
 
-const v5={...C.fresh(day),version:5};v5.profile.sharing=true;v5.profile.name='Avant';v5.activities=[{id:'p5',date:day,sport:'ski',minutes:100}];const v6=C.cleanBackup(v5,day);assert.equal(v6.version,7);assert.equal(v6.profile.sharing,false);assert.equal(v6.profile.name,'Avant');assert.deepEqual(v6.activities,v5.activities);assert.equal(S.summary(v6,day),null);
+const v5={...C.fresh(day),version:5};v5.profile.sharing=true;v5.profile.name='Avant';v5.activities=[{id:'p5',date:day,sport:'ski',minutes:100}];const v6=C.cleanBackup(v5,day);assert.equal(v6.version,8);assert.equal(v6.profile.sharing,false);assert.equal(v6.profile.name,'Avant');assert.deepEqual(v6.activities,v5.activities);assert.equal(S.summary(v6,day),null);

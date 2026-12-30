@@ -172,3 +172,7 @@ Emblème hexagonal HYBRIDE sur les icônes PWA/iPhone, la connexion, la barre ha
 ## V3.8.3 — Bleu HYBRIDE
 
 Emblème et icônes dans le cyan existant (#73C9FB), sans changement de forme ni de fonctionnement. Les anciens fichiers restent disponibles pour les clients non rechargés ; le cache est renouvelé.
+
+## V3.8.4 — Harmonisation du bandeau
+
+Fond bleu nuit #1B1E34 légèrement transparent et séparation #343D56 pour la barre supérieure. Aucun changement fonctionnel.

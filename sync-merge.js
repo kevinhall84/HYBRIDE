@@ -12,6 +12,7 @@ function entries(s){
  for(const x of s.runs)m.set('course:'+(x.fitKey?'fit:'+x.fitKey:'id:'+x.id),x);
  for(const x of s.weights)m.set('poids:'+x.date,x);
  for(const x of s.activities||[])m.set('activité:'+x.id,x);
+ for(const x of s.personalGoals||[])m.set('cible:'+x.id,x);
  for(const x of s.goals||[])m.set('objectif:'+x.week,x);
  for(const [k,v] of Object.entries(s.profile||{}))m.set('profil:'+k,v);
  for(const x of s.recovery||[])m.set('récupération:'+x.date,x);
@@ -26,12 +27,16 @@ function equivalent(k,a,b){
 }
 function merge(base,local,remote,choices={}){
  const B=entries(base),L=entries(local),R=entries(remote),conflicts=[];
- const out={version:8,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
+ const out={version:9,createdWeek:[local.createdWeek,remote.createdWeek,base?.createdWeek].filter(Boolean).sort()[0],workouts:[],runs:[],weights:[],recovery:[],activities:[],goals:[],personalGoals:[],profile:{},quests:{},pauses:[],rank:rank(rank(local.rank,remote.rank),base?.rank)};
  for(const k of [...new Set([...B.keys(),...L.keys(),...R.keys()])].sort()){
   const b=B.get(k),l=L.get(k),r=R.get(k);let v;
   if(equivalent(k,l,r))v=r??l;
   else if(equivalent(k,l,b))v=r;
   else if(equivalent(k,r,b))v=l;
+  else if(b&&l&&r&&['muscu:','course:','activité:'].some(p=>k.startsWith(p))&&[l,r].some(x=>x.garminId&&(!b.garminId||x.garminId===b.garminId))&&(!l.garminId||!r.garminId||l.garminId===r.garminId)&&[l,r].some(x=>{const strip=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!['garminId','metrics','startTime'].includes(k)));return equal(strip(x),strip(b))&&(!b.startTime||x.startTime===b.startTime);})){
+   const strip=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!['garminId','metrics','startTime'].includes(k)));const manual=equal(strip(l),strip(b))&&(!b.startTime||l.startTime===b.startTime)?r:l;
+   const enriched=l.garminId?l:r;v={...manual,garminId:enriched.garminId,...(enriched.metrics?{metrics:enriched.metrics}:{}),...(manual.startTime||enriched.startTime?{startTime:manual.startTime||enriched.startTime}:{})};
+  }
   else if(Object.hasOwn(choices,k))v=choices[k]==='remote'?r:l;
   else{conflicts.push({key:k,local:l,remote:r});v=l;}
   if(v===undefined)continue;
@@ -39,6 +44,7 @@ function merge(base,local,remote,choices={}){
   else if(k.startsWith('course:'))out.runs.push(clone(v));
   else if(k.startsWith('poids:'))out.weights.push(clone(v));
   else if(k.startsWith('activité:'))out.activities.push(clone(v));
+  else if(k.startsWith('cible:'))out.personalGoals.push(clone(v));
   else if(k.startsWith('objectif:'))out.goals.push(clone(v));
   else if(k.startsWith('profil:'))out.profile[k.slice(7)]=clone(v);
   else if(k.startsWith('récupération:'))out.recovery.push(clone(v));

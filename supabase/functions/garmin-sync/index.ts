@@ -48,7 +48,7 @@ async function syncOne(id:string,connection:any){
    const jr=await rest("/rest/v1/hybride_journal"+query(id)+"&select=journal,revision");
    if(!jr?.length){code="not_enabled";break;}
    phase="validate";const prior=C.cleanBackup(jr[0].journal,today),out=G.ingest(prior,rows,c.since,today);
-   if(!out.accepted){code="ok";break;}
+   if(!out.accepted&&jr[0].journal.version===C.VERSION&&jr[0].journal.runs.length===prior.runs.length&&jr[0].journal.activities.length===prior.activities.length){code="ok";break;}
    const next=out.journal;N.collect(prior,next,today);next.rank=C.calculate(next,today).rank.name;
    // Optimistic journal write, same revision guard as the browser.
    phase="save";const saved=await rest("/rest/v1/hybride_journal"+query(id)+"&revision=eq."+jr[0].revision,"PATCH",{journal:next},"return=representation");
@@ -56,8 +56,8 @@ async function syncOne(id:string,connection:any){
    if(tries===2)code="busy";
   }
  }catch(e){const msg=(e as Error).message;code=["key_rejected","rate_limit"].includes(msg)?msg:"api_error";diagnostic=phase+":"+(/^(token_http_|activities_http_)\d{3}$/.test(msg)||["token_format","activities_format","database"].includes(msg)?msg:(e as Error).name);console.warn("HYBRIDE Garmin diagnostic:",diagnostic);}
- finally{await rest(table+query(id)+"&lease_until=eq."+encodeURIComponent(lease),"PATCH",{lease_until:null,last_check:new Date().toISOString(),status:code});}
- return {code,imported:Math.max(0,imported),since:connection.since,diagnostic};
+ finally{await rest(table+query(id)+"&lease_until=eq."+encodeURIComponent(lease),"PATCH",{lease_until:null,last_check:new Date().toISOString(),status:code,last_imported:Math.max(0,imported),diagnostic});}
+ return {code,imported:Math.max(0,imported),since:connection.since,last_check:new Date().toISOString(),diagnostic};
 }
 Deno.serve(async(req:Request)=>{
  if(req.headers.get("origin")&&req.headers.get("origin")!==origin)return reply(403,{code:"forbidden"});
@@ -77,7 +77,7 @@ Deno.serve(async(req:Request)=>{
   if(!userRes.ok)return reply(401,{code:"not_authenticated"});const id=(await userRes.json()).id;
   if(!id||!(await rest("/rest/v1/hybride_members"+query(id)+"&select=user_id"))?.length)return reply(403,{code:"forbidden"});
   const {action}=await req.json();let c=(await rest(table+query(id)))?.[0];
-  if(action==="status")return reply(200,{code:c?.enabled?c.status:"not_enabled",since:c?.since,last_check:c?.last_check});
+  if(action==="status")return reply(200,{code:c?.enabled?c.status:"not_enabled",since:c?.since,last_check:c?.last_check,imported:c?.last_imported||0,diagnostic:c?.diagnostic||""});
   if(action==="disable"){if(c)await rest(table+query(id),"PATCH",{enabled:false,status:"disabled"});return reply(200,{code:"disabled"});}
   if(!keyFor(id))return reply(200,{code:"not_configured"});
   if(action==="enable"){

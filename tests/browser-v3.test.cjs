@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
 const {chromium}=require('playwright'),C=require('../core');
 const root=path.join(__dirname,'..'),A='12345678-1234-4234-8234-123456789abc',B='12345678-1234-4234-8234-123456789abd';
 const today=C.isoDate(),old={...C.fresh(today),version:4};old.weights.push({id:'private',date:today,kg:60});
-const db=new Map([[A,{journal:old,revision:1,updated_at:new Date().toISOString()}]]),shares=new Map(),links=[];
+const db=new Map([[A,{journal:old,revision:1,updated_at:new Date().toISOString()}]]),shares=new Map(),links=[],cheers=[];
 const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 function session(id){return {access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock',token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh-'+id,user:{id,aud:'authenticated',role:'authenticated',email:id===A?'a@example.invalid':'b@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()}};}
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}const ext=path.extname(f);res.setHeader('content-type',ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.html'?'text/html':ext==='.png'?'image/png':'application/json');res.end(fs.readFileSync(f));});
@@ -30,6 +30,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
      if(method==='DELETE'){shares.delete(id);return respond([]);}
      return respond([...shares.values()].filter(s=>s.visibility==='circle'));
     }
+    if(u.pathname.endsWith('/hybride_cheers')){
+     if(method==='POST'){const v=post();if(cheers.some(c=>c.sender===v.sender&&c.recipient===v.recipient&&c.week===v.week))return respond({code:'23505'},409);cheers.push(v);return respond([],201);}
+     return respond(cheers.filter(c=>c.sender===id||c.recipient===id));
+    }
     if(u.pathname.endsWith('/hybride_friendships')){
      if(method==='POST'){links.push({id:'00000000-0000-4000-8000-000000000001',...post(),status:'pending',created_at:new Date().toISOString()});return respond([]);}
      if(method==='PATCH'){const l=links.find(l=>l.recipient===id&&l.status==='pending');l.status='accepted';return respond({id:l.id});}
@@ -43,13 +47,13 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   }
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,8);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,9);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
   const b=await device();
   // A legacy local file on another account must not be inherited.
   await b.page.evaluate(j=>localStorage.setItem('hybride-journal-v1',JSON.stringify(j)),old);
   await login(b,'b@example.invalid');assert.equal(db.get(B).journal.weights.length,0);assert.equal(db.get(B).journal.profile.configured,false);
   await b.page.locator('button[data-tab=profile]').click();await b.page.locator('[name=name]').fill('Camille');
-  await b.page.locator('[name=sport][value=padel]').check();await b.page.locator('[name=equipment][value=band]').check();await b.page.locator('[name=strength]').fill('1');await b.page.locator('[name=run]').fill('0');await b.page.locator('[name=other]').fill('1');await b.page.locator('[name=sharing]').check();
+  await b.page.locator('[name=sport][value=padel]').check();await b.page.locator('[name=equipment][value=band]').check();await b.page.locator('[name=strength]').fill('1');await b.page.locator('[name=run]').fill('0');await b.page.locator('[name=other]').fill('1');await b.page.locator('[name=sharing]').check();await b.page.locator('[name=feedSharing]').check();
   await b.page.locator('#profile-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   await b.page.locator('[data-tab=activities]').click();await b.page.locator('[data-action=duration][data-id="60"]').click();await b.page.locator('#activity-form button[type=submit]').click();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   assert.equal(db.get(B).journal.activities[0].sport,'padel');assert.equal(db.get(A).journal.activities.length,0);
@@ -61,7 +65,14 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await b.page.locator('.nav [data-tab=friends]').click();await b.page.getByText('Kévin',{exact:false}).first().waitFor();
   await a.page.locator('.nav [data-tab=friends]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
   assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
-  assert.equal(links.length,0);assert.equal(await a.page.locator('#friend-form').count(),0);
+  assert.equal(links.length,0);
+  assert.match(await a.page.locator('#main').innerText(),/Padel/);
+  await a.page.locator('[data-action=cheer]').click();await a.page.getByRole('button',{name:'Envoyé ✓'}).waitFor();assert.equal(cheers.length,1);
+  await b.page.locator('[data-action=refresh-friends]').click();await b.page.getByText('1 reçu(s) cette semaine',{exact:false}).waitFor();
+  await b.page.locator('.nav [data-tab=progression]').click();await b.page.locator('[data-tab=calendar]').click();await b.page.locator('[data-action=calendar-day][data-id="'+today+'"]').click();await b.page.locator('#dialog').getByText('Padel',{exact:true}).first().waitFor();await b.page.locator('#dialog [data-action=dialog-close]').click();
+  await b.page.locator('[data-tab=monthlyReport]').click();await b.page.getByRole('heading',{name:'Bilan mensuel'}).waitFor();
+  await b.page.locator('.nav [data-tab=progression]').click();await b.page.locator('[data-tab=personalGoals]').click();await b.page.locator('#personal-goal-form [name=label]').fill('Objectif test');await b.page.locator('#personal-goal-form [name=target]').fill('10');await b.page.locator('#personal-goal-form button').click();await b.page.getByRole('heading',{name:'Objectif test'}).waitFor();await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert.equal(db.get(B).journal.personalGoals.length,1);
+  assert.equal(await a.page.locator('#friend-form').count(),0);
   assert.equal(await a.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);

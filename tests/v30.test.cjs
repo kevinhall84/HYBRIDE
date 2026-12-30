@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),C=require('../core'),M=require('../sy
 const day='2026-12-28',clone=x=>JSON.parse(JSON.stringify(x));
 let old=C.fresh(day);old.version=4;delete old.profile;delete old.goals;delete old.activities;
 old.workouts.push({id:'B',date:day,plan:'B',exercises:{rowone:[{reps:10,load:6}]},note:'original'});
-const migrated=C.cleanBackup(old,day);assert.equal(migrated.version,8);assert.equal(migrated.profile.name,'Kévin');assert.deepEqual(migrated.workouts,old.workouts);assert.equal(migrated.profile.weightTarget,65);
+const migrated=C.cleanBackup(old,day);assert.equal(migrated.version,9);assert.equal(migrated.profile.name,'Kévin');assert.deepEqual(migrated.workouts,old.workouts);assert.equal(migrated.profile.weightTarget,65);
 const fresh=C.fresh(day,false);assert.equal(fresh.profile.weightTarget,null);assert.equal(fresh.profile.sharing,false);assert.equal(fresh.profile.configured,false);
 fresh.goals=[{week:day,strength:1,run:0,other:2}];fresh.workouts.push({id:'gym',date:day,plan:'A',exercises:{bench:[{reps:8,load:20}]},note:''});
 fresh.activities.push({id:'p',date:day,sport:'padel',minutes:60},{id:'s',date:day,sport:'ski',minutes:120});
@@ -10,7 +10,7 @@ let clean=C.cleanBackup(fresh,day);assert.equal(C.calculate(clean,day).current.v
 assert.equal(C.calculate(clean,day).xp,400);assert(P.strengthRecords(clean,day).some(x=>x.id==='bench'));
 assert.equal(C.weightProgress({...fresh,weights:[{date:day,kg:60}]},day).xp,0);
 assert.equal(S.summary(clean,day),null);clean.profile.sharing=true;
-const social=S.summary(clean,day);assert.deepEqual(Object.keys(social).sort(),['display_name','rank','title','visibility','weeks']);assert.equal(social.weeks[0].progress,100);assert(!JSON.stringify(social).includes('minutes'));
+const social=S.summary(clean,day);assert.deepEqual(Object.keys(social).sort(),['display_name','feed','rank','title','visibility','weeks']);assert.equal(social.weeks[0].progress,100);assert(!JSON.stringify(social).includes('minutes'));
 const l=clone(clean),r=clone(clean);l.activities.push({id:'t',date:day,sport:'tennis',minutes:45});r.profile.name='Ami';
 const merged=M.merge(clean,l,r);assert.equal(merged.conflicts.length,0);assert.equal(merged.journal.activities.length,3);assert.equal(merged.journal.profile.name,'Ami');assert(C.cleanBackup(merged.journal,day));
 const l2=clone(clean),r2=clone(clean);l2.goals[0].other=3;r2.goals[0].other=4;assert.equal(M.merge(clean,l2,r2).conflicts.length,1);
@@ -22,4 +22,4 @@ assert.equal(S.pact(ws,ws.map((w,i)=>({...w,paused:i===1})),C.addDays(day,28)).c
 assert.equal(C.completion({...C.calculate(clean,day).current,paused:true}),null);
 console.log('V3 : migration sans perte, profils, objectifs, multisport, records, fusion, partage minimal et quêtes OK');
 
-const v5={...C.fresh(day),version:5};v5.profile.sharing=true;v5.profile.name='Avant';v5.activities=[{id:'p5',date:day,sport:'ski',minutes:100}];const v6=C.cleanBackup(v5,day);assert.equal(v6.version,8);assert.equal(v6.profile.sharing,false);assert.equal(v6.profile.name,'Avant');assert.deepEqual(v6.activities,v5.activities);assert.equal(S.summary(v6,day),null);
+const v5={...C.fresh(day),version:5};v5.profile.sharing=true;v5.profile.name='Avant';v5.activities=[{id:'p5',date:day,sport:'ski',minutes:100}];const v6=C.cleanBackup(v5,day);assert.equal(v6.version,9);assert.equal(v6.profile.sharing,false);assert.equal(v6.profile.name,'Avant');assert.deepEqual(v6.activities,v5.activities);assert.equal(S.summary(v6,day),null);

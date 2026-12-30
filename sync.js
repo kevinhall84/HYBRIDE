@@ -99,9 +99,16 @@ async function socialAccount(){
 }
 async function friends(){
  const {g,account}=await socialAccount();
- const shares=checked(await db.from('hybride_shared_progress').select('user_id,display_name,rank,title,weeks,updated_at,visibility').eq('visibility','circle'));
+ const shares=checked(await db.from('hybride_shared_progress').select('user_id,display_name,rank,title,weeks,updated_at,visibility,feed').eq('visibility','circle'));
  if(g!==generation)throw Error('Session terminée.');
- return {account,shares:shares||[]};
+ const cheers=checked(await db.from('hybride_cheers').select('sender,recipient,week').eq('week',C.weekOf(C.isoDate())));
+ if(g!==generation)throw Error('Session terminée.');
+ return {account,shares:shares||[],cheers:cheers||[]};
+}
+async function cheer(recipient){
+ const {g,account}=await socialAccount();if(recipient===account)throw Error('Encourage un autre membre.');
+ const week=C.weekOf(C.isoDate());const result=await db.from('hybride_cheers').insert({sender:account,recipient,week});
+ if(result.error&&result.error.code!=='23505')throw result.error;if(g!==generation)throw Error('Session terminée.');
 }
 async function history(){
  if(!uid||!navigator.onLine)throw Error('Connexion requise pour consulter les sauvegardes.');
@@ -194,5 +201,5 @@ async function garmin(action){
  if(result.error)throw result.error;if(action==='sync'||action==='enable')schedule(300);
  return result.data;
 }
-window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,cheer,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

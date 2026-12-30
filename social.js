@@ -66,7 +66,13 @@ function summary(state,today=C.isoDate()){
  const score=C.calculate(state,today),ts=titles(state,today);
  const weeks=Object.values(score.weeks).sort((a,b)=>a.week.localeCompare(b.week)).slice(-9).map(w=>({week:w.week,progress:C.completion(w),valid:w.valid,paused:w.paused,
  strength:Math.min(w.muscu,7),run:Math.min(w.run,7),other:Math.min(w.other,7),targets:{strength:w.targets.strength,run:w.targets.run,other:w.targets.other}}));
- return {visibility:'circle',display_name:state.profile.name,rank:score.rank.name,title:ts.find(t=>t.id===state.profile.equipped&&t.unlocked)?.name||'',weeks};
+ const feed=[];
+ if(state.profile.feedSharing){
+  const events=[...state.workouts.map(a=>({date:a.date,sport:'strength'})),...state.runs.map(a=>({date:a.date,sport:'run'})),...state.activities.map(a=>({date:a.date,sport:a.sport}))];
+  const grouped=new Map();for(const a of events.filter(a=>a.date<=today&&a.date>=C.addDays(today,-13))){const k=a.date+':'+a.sport;const old=grouped.get(k);grouped.set(k,{date:a.date,sport:a.sport,count:Math.min(7,(old?.count||0)+1)});}
+  feed.push(...[...grouped.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.sport.localeCompare(b.sport)).slice(0,40));
+ }
+ return {feed,visibility:'circle',display_name:state.profile.name,rank:score.rank.name,title:ts.find(t=>t.id===state.profile.equipped&&t.unlocked)?.name||'',weeks};
 }
 function pact(a,b,today=C.isoDate()){
  const current=C.weekOf(today),map=new Map(b.filter(w=>w.week<current).map(w=>[w.week,w]));

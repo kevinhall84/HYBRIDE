@@ -10,7 +10,9 @@ function normalize(a,since,today,now=Date.now()){
  if(!C.validDate(date,today))return null;
  const kind=String(a.activityType?.typeKey||'').toLowerCase(),duration=Math.round(Number(a.duration));
  if(!Number.isFinite(duration)||duration<1||duration>604800)return null;
- const base={id:'garmin-'+id,garminId:id,date};
+ const metrics={duration};
+ for(const [key,field,scale,min,max] of [['avgHr','averageHR',1,20,250],['maxHr','maxHR',1,20,250],['elevation','elevationGain',1,0,30000],['cadence','averageRunningCadenceInStepsPerMinute',1,1,300],['distance','distance',.001,0,2000]]){const v=a[field];if(typeof v==='number'&&Number.isFinite(v)&&v*scale>=min&&v*scale<=max)metrics[key]=Math.round(v*scale*1000)/1000;}
+ const base={id:'garmin-'+id,garminId:id,date,metrics,...(local?{startTime:local.slice(11,16)}:{})};
  if(/running|treadmill|track_run/.test(kind)){
   const distance=Number(a.distance)/1000;if(!Number.isFinite(distance)||distance<.001||distance>1000)return null;
   return {kind:'runs',entry:{...base,distance:+distance.toFixed(3),duration,rpe:0,note:'',source:'garmin',fitKey:'',...(local?{startTime:local.slice(11,16)}:{})}};

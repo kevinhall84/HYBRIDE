@@ -1,7 +1,7 @@
 /* Standalone FIT activity session parser. Supports FIT 1/2, local definitions,
    both architectures, developer field skipping and compressed timestamps.
    No SDK, external services or tracking. */
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridFit=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.HybridCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridFit=api;})(typeof globalThis!=='undefined'?globalThis:this,(C)=>{
 'use strict';
 const EPOCH=Date.UTC(1989,11,31);
 function crc(bytes){let c=0;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c&1)?(c>>>1)^0xa001:c>>>1;}return c;}
@@ -47,7 +47,7 @@ function parseSegment(buffer,offset){
   const sport=values[5],distance=values[9]/100000,duration=Math.round((values[8]??values[7])/1000);
   const start=values[2]??(Number.isFinite(values[253])?values[253]-((values[7]??values[8]??0)/1000):null);
   if(sport===1&&Number.isFinite(distance)&&distance>0&&Number.isFinite(duration)&&duration>0&&Number.isFinite(start)){
-   const d=new Date(EPOCH+start*1000);if(Number.isFinite(d.getTime()))sessions.push({date:[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),distance:+distance.toFixed(3),duration,rpe:0,source:'fit',fitKey:[Math.round(start),Math.round(distance*100000),duration].join('-')});
+   const d=new Date(EPOCH+start*1000);if(Number.isFinite(d.getTime()))sessions.push({date:C.isoDate(d),distance:+distance.toFixed(3),duration,rpe:0,source:'fit',fitKey:[Math.round(start),Math.round(distance*100000),duration].join('-')});
   }
  }
  }

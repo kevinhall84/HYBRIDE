@@ -18,6 +18,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    await ctx.route('https://kmxjoksepfifchopocfn.supabase.co/**',async route=>{
     const req=route.request(),u=new URL(req.url()),method=req.method(),post=()=>req.postDataJSON();
     const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+    if(u.pathname==='/functions/v1/garmin-sync')return respond({code:'compatible',rules:require('../rules-version.js')});
     if(u.pathname==='/auth/v1/token'){const p=post();return respond(session(p.email==='b@example.invalid'||p.refresh_token==='mock-refresh-'+B?B:A));}
     if(u.pathname==='/auth/v1/logout')return respond({});
     let id;try{id=JSON.parse(Buffer.from(req.headers().authorization.split('.')[1],'base64url')).sub;}catch{}

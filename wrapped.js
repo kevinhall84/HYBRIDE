@@ -21,7 +21,7 @@ function notificationEntries(s,today=C.isoDate(),at=new Date().toISOString()){
 function scoreAt(s,date){return C.calculate({...s,rank:'D'},date);}
 function titlesAt(s,date){
  // The cooperative badge is not dated in the profile. Only count when an actual dated unlock exists.
- const pact=(s.notifications||[]).some(n=>n.id==='title:pact'&&n.at.slice(0,10)<=date);
+ const pact=(s.notifications||[]).some(n=>n.id==='title:pact'&&C.isoDate(new Date(n.at))<=date);
  return S.titles({...s,rank:'D',profile:{...s.profile,coopUnlocked:pact}},date).filter(t=>t.unlocked);
 }
 function runImprovements(s,start,end){

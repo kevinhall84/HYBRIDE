@@ -66,5 +66,12 @@ function merge(base,local,remote,choices={}){
  return {journal:out,conflicts};
 }
 function sameJournal(a,b){if(!a||!b)return a===b;return a.createdWeek===b.createdWeek&&a.rank===b.rank&&equal(a.circleAwards||[],b.circleAwards||[])&&equal(a.circleTitles||[],b.circleTitles||[])&&equal(a.weightBaseline??null,b.weightBaseline??null)&&equal(a.weightAwards??[],b.weightAwards??[])&&equal((a.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)),(b.notifications||[]).slice().sort((x,y)=>x.id.localeCompare(y.id)))&&equal((a.garminSeen||[]).slice().sort(),(b.garminSeen||[]).slice().sort())&&equal([...entries(a)].sort(),[...entries(b)].sort());}
-return {merge,sameJournal};
+function completeRestore(current,backup){
+ const out=clone(backup);
+ // Consent stays current; collective entitlements are authoritative on the server.
+ for(const k of ['sharing','circleSharing','feedSharing','coopUnlocked'])out.profile[k]=current.profile[k];
+ out.circleAwards=clone(current.circleAwards||[]);out.circleTitles=clone(current.circleTitles||[]);
+ return out;
+}
+return {merge,sameJournal,completeRestore};
 });

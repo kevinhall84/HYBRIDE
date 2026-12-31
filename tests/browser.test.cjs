@@ -6,7 +6,7 @@ const base64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()};
 const token=base64({alg:'HS256',typ:'JWT'})+'.'+base64({sub:uid,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.mock';
 const session={access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'mock-refresh',user};
-let remote=null,history=[],metaReads=0,fullReads=0;
+let remote=null,history=[],metaReads=0,fullReads=0,rulesMatch=true;
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}const ext=path.extname(f);res.setHeader('content-type',ext==='.js'?'application/javascript':ext==='.css'?'text/css':ext==='.html'?'text/html':ext==='.png'?'image/png':ext==='.svg'?'image/svg+xml':'application/json');res.end(fs.readFileSync(f));});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
@@ -17,6 +17,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    await ctx.route('https://kmxjoksepfifchopocfn.supabase.co/**',async route=>{
     const req=route.request(),u=new URL(req.url()),method=req.method();
     const respond=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+    if(u.pathname==='/functions/v1/garmin-sync')return respond({code:rulesMatch?'compatible':'rules_mismatch',rules:rulesMatch?require('../rules-version.js'):'old'});
     if(u.pathname==='/auth/v1/token')return respond(session);
     if(u.pathname==='/auth/v1/logout')return respond({},200);
     if(u.pathname==='/rest/v1/hybride_members')return respond([ {user_id:uid} ]);
@@ -67,6 +68,14 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await a.page.locator('#sync-conflicts button[type=submit]').click();
   await a.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
   assert.equal(remote.journal.weights[0].kg,61);
+  // Archive is exported as one JSON and explicitly discarded without touching the journal.
+  const beforeArchive=JSON.stringify(remote.journal);
+  await a.page.locator('[data-action=settings]').click();
+  const downloadWait=a.page.waitForEvent('download');await a.page.locator('[data-action=sync-archive]').click();
+  const download=await downloadWait;const archive=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+  assert(archive.local&&archive.remote);
+  await a.page.locator('[data-action=sync-archive-delete]').click();await a.page.locator('#confirm-btn').click();
+  assert.equal(await a.page.evaluate(()=>HybridSync.diagnostics().archive),false);assert.equal(JSON.stringify(remote.journal),beforeArchive);
   // Wipe all browser data by opening a new context and recover from cloud.
   const c=await device();assert.match(await c.page.locator('#main').innerText(),/61 kg/);
   await c.page.evaluate(()=>navigator.serviceWorker.ready);
@@ -131,6 +140,23 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.match(await b.page.locator('#main').innerText(),/Devenir un athlète hybride équilibré/);
   await b.page.screenshot({path:'/tmp/hybride-v22-progression.png',fullPage:true});
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  // Full restore replaces metadata, not just sporting entries. A rule mismatch prevents writes.
+  const backup=structuredClone(remote.journal);backup.profile.name='Backup';backup.profile.sharing=true;
+  backup.garminSeen=['123456'];backup.notifications.push({id:'info:restore-test',kind:'info',title:'Historique',detail:'Lu',at:new Date().toISOString(),read:true});
+  backup.goals=[{week:C.weekOf(today),strength:1,run:2,other:0}];
+  await b.page.locator('[data-action=settings]').click();
+  await b.page.locator('#json-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+  await b.page.locator('#restore-full').click();await b.page.locator('#confirm-btn').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(remote.journal.profile.name,'Backup');assert.equal(remote.journal.profile.sharing,false);
+  assert.deepEqual(remote.journal.garminSeen,['123456']);assert.equal(remote.journal.goals[0].strength,1);
+  assert(remote.journal.notifications.find(n=>n.id==='info:restore-test').read);
+  rulesMatch=false;const rev=remote.revision;
+  await b.page.evaluate(()=>{const e=JSON.parse(localStorage.getItem('hybride-journal-v2:'+HybridSync.account()));e.local.profile.name='Offline edit';HybridSync.setLocal(e.local);});
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').textContent.includes('Règles incompatibles'));
+  assert.equal(remote.revision,rev);rulesMatch=true;await b.page.locator('#sync-status').click();
+  await b.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  assert.equal(remote.journal.profile.name,'Offline edit');
   await b.page.locator('[data-action=settings]').click();await b.page.locator('[data-action=logout]').click();await b.page.locator('#login-gate').waitFor({state:'visible'});
   assert.equal(await b.page.locator('#app').isVisible(),false);
   console.log('Navigateur : connexion, import V1, deux appareils, hors ligne/reconnexion, rechargement, conflit, récupération après effacement, cache hors ligne et déconnexion OK');

@@ -1,4 +1,4 @@
-# HYBRIDE — Journal sportif (V4.1.1)
+# HYBRIDE — Journal sportif (V4.1.2)
 
 PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 12.
 
@@ -209,3 +209,13 @@ Vérification de publication : `npm run check-release` contrôle les versions de
 
 ## V4.1.1 — Finition
 - Le pseudo et son chevron ouvrent la même fiche que l’avatar dans le Cercle. Aucun changement de données, de règles ou de serveur.
+
+
+## V4.1.2 — Stabilisation après audit
+
+- Format JSON 12 inchangé, aucune migration SQL. La restauration sportive conserve les réglages, objectifs et notifications du compte et fusionne les identifiants Garmin pour éviter des doublons. La restauration complète en ligne remplace le journal (y compris les objectifs, notifications et identifiants Garmin du fichier), via une écriture conditionnée à la dernière révision synchronisée. Le consentement actuel au partage, le badge collectif historique et le registre collectif serveur sont préservés. Une activité récente absente de la sauvegarde peut être récupérée de nouveau par Garmin si elle se trouve encore dans sa fenêtre de recherche : la restauration ne rembobine pas le curseur de la connexion. Exporte le journal actuel avant remplacement.
+- Compatibilité indépendante du format : `node scripts/rules-version.cjs --write` génère l’empreinte des modules métier et du worker. La CI refuse une empreinte périmée. Le client vérifie le worker avant la première synchronisation, avant les écritures et périodiquement (5 min) ; en cas d’incompatibilité ou d’indisponibilité, les données restent sur l’appareil. Le worker vérifie lui-même le manifeste public Pages sur chaque appel automatique ou manuel d’import, avant toute écriture ; pas de secret dans ce manifeste. Les clients antérieurs à V4.1.2 ne disposent pas de ce contrôle côté journal ; les mises à jour futures doivent être appliquées sur tous les appareils. Redéployer `garmin-sync` avec le bundle complet et publier Pages ensemble. Un refus temporaire est attendu pendant le décalage de publication.
+- Les semaines, mois, et dates de référence utilisent Europe/Paris. Les dates explicites et la date locale fournie par Garmin restent inchangées ; si Garmin ne donne pas de date locale, Paris est utilisée, ainsi que pour les nouvelles importations FIT. Le Wrapped est recalculable depuis le journal, non une archive figée.
+- Les notifications de titres individuels devenues fausses après correction sont supprimées, y compris au moment de la fusion et dans le worker ; les titres collectifs détenus et les autres notifications valides sont conservés.
+- Dans Réglages, exporte l’archive de conflit en un seul JSON contenant les deux versions, vérifie le fichier, puis supprime-la explicitement. Les brouillons et conflits non résolus ne sont jamais effacés par cette opération.
+- Tests de régression : version des règles/crons, authentification simulée, dates internationales, restauration complète, consentement et notifications. Les scénarios SQL destructifs doivent être exécutés uniquement sur une base isolée ; les performances Safari iPhone restent à éprouver en usage réel.

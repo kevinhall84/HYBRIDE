@@ -1,0 +1,44 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),{stripTypeScriptTypes}=require('node:module');
+const C=require('../core'),M=require('../sync-merge'),N=require('../notifications'),S=require('../social'),G=require('../garmin-import'),rules=require('../rules-version');
+const today='2027-01-04',at='2027-01-04T12:00:00Z';
+for(const tz of ['America/New_York','Asia/Tokyo','Europe/Paris']){process.env.TZ=tz;assert.equal(C.isoDate(new Date('2027-01-03T23:30:00Z')),today);assert.equal(C.weekOf(C.isoDate(new Date('2027-01-03T23:30:00Z'))),today);}
+assert.equal(C.isoDate(new Date('2027-07-04T22:30:00Z')),'2027-07-05');
+const old=C.fresh(today,false),next=structuredClone(old);
+next.runs.push({id:'run',date:today,distance:26,duration:9000,rpe:0,note:'',source:'manual',fitKey:''});
+next.circleTitles=[{id:'circle-union',date:today}];next.circleAwards=[{month:'2026-12',date:today,xp:100}];
+N.collect(old,next,today,at);assert(next.notifications.find(n=>n.id==='title:cap25'));assert(next.notifications.find(n=>n.id==='title:circle-union'));
+const fixed=structuredClone(next);fixed.runs[0].distance=5;
+const merged=N.reconcile(C.cleanBackup(M.merge(next,fixed,next).journal,today),today);
+assert(!merged.notifications.find(n=>n.id==='title:cap25'));assert(merged.notifications.find(n=>n.id==='title:circle-union'));assert(merged.notifications.find(n=>n.id==='activity:run'));assert(S.titles(merged,today).find(t=>t.id==='circle-union').unlocked);
+const backup=C.cleanBackup(structuredClone(next),today);backup.profile.name='Sauvegarde';backup.profile.sharing=true;backup.profile.circleSharing=true;backup.garminSeen=['1234'];backup.notifications[0].read=true;backup.goals=[{week:today,strength:1,run:2,other:0}];
+const current=structuredClone(merged);current.garminSeen=['9999'];current.profile.name='Actuel';
+const restored=N.reconcile(C.cleanBackup(M.completeRestore(current,backup),today),today);
+assert.equal(restored.profile.name,'Sauvegarde');assert.equal(restored.profile.sharing,false);assert.equal(restored.profile.circleSharing,false);assert.deepEqual(restored.garminSeen,['1234']);assert.equal(restored.goals[0].strength,1);assert.deepEqual(restored.circleAwards,current.circleAwards);assert.equal(restored.notifications.find(n=>n.id===backup.notifications[0].id).read,true);
+assert(M.sameJournal(restored,N.reconcile(C.cleanBackup(JSON.parse(JSON.stringify(restored)),today),today)));
+const bundle=JSON.parse(require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'../scripts/bundle-garmin.cjs'),'--json'],{encoding:'utf8'}));
+let handler,live=rules,member=true,auth=true,cron=true,calls=[];
+const ctx=vm.createContext({Deno:{env:{get:k=>k==='SUPABASE_URL'?'https://mock.invalid':'mock'},serve:fn=>handler=fn},Response,Request,AbortSignal,URLSearchParams,console,fetch:async(url,opt)=>{
+ calls.push({url,opt});
+ if(url.includes('rules-version.json'))return Response.json({rules:live});
+ if(url.endsWith('/auth/v1/user'))return auth?Response.json({id:'owner'}):new Response(null,{status:401});
+ if(url.includes('hybride_members'))return Response.json(member?[{user_id:'owner'}]:[]);
+ if(url.includes('hybride_garmin_verify_cron'))return Response.json(cron);
+ if(url.includes('hybride_garmin_connections'))return Response.json([]);
+ throw Error('Unexpected request '+url);
+}});
+for(const f of bundle.filter(f=>f.name!=='index.ts'))vm.runInContext(f.content,ctx);
+vm.runInContext(stripTypeScriptTypes(bundle[0].content).replace(/^import .*?;$/gm,''),ctx);
+const request=(body,headers={Authorization:'Bearer test'})=>handler(new Request('https://mock.invalid',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)}));
+(async()=>{
+ let r=await request({action:'compatibility',rules},{});assert.equal(r.status,401);
+ auth=false;r=await request({action:'compatibility',rules});assert.equal(r.status,401);auth=true;
+ member=false;r=await request({action:'compatibility',rules});assert.equal(r.status,403);member=true;
+ r=await request({action:'compatibility',rules});assert.deepEqual(await r.json(),{code:'compatible',rules});
+ calls=[];r=await request({action:'sync',rules:'old'});assert.equal((await r.json()).code,'rules_mismatch');assert(!calls.some(c=>c.opt?.method==='PATCH'||c.url.includes('garmin_connections')));
+ live='old';calls=[];r=await request({action:'compatibility',rules});assert.equal((await r.json()).code,'rules_mismatch');
+ r=await request({action:'sync',rules});assert.equal((await r.json()).code,'rules_mismatch');
+ calls=[];r=await request({}, {'x-hybride-cron':'secret'});assert.equal(r.status,503);assert(!calls.some(c=>c.url.includes('garmin_connections')));
+ cron=false;r=await request({}, {'x-hybride-cron':'bad'});assert.equal(r.status,403);cron=true;live=rules;
+ r=await request({}, {'x-hybride-cron':'secret'});assert.equal((await r.json()).code,'scheduled');
+ console.log('V4.1.2 : dates Paris, restauration, consentement, titres corrigés et worker auth/compatibilité OK');
+})().catch(e=>{console.error(e);process.exitCode=1;});

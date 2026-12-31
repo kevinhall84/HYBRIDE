@@ -87,6 +87,16 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.equal(db.get(B).journal.activities.length,2);assert(db.get(B).journal.activities.some(a=>a.minutes===90));
   await b.page.locator('.nav [data-tab=friends]').click();await b.page.getByText('Kévin',{exact:false}).first().waitFor();
   await a.page.locator('.nav [data-tab=friends]').click();await a.page.getByText('Camille',{exact:false}).first().waitFor();
+  await a.page.locator('[data-action=character-self]').click();
+  assert.match(await a.page.locator('#dialog').innerText(),/MA FICHE DE PERSONNAGE/);
+  assert.match(await a.page.locator('#dialog').innerText(),/Classe privée/);
+  assert.equal(await a.page.locator('#dialog .campaign-cell').count(),9);
+  await a.page.locator('#dialog [data-action=dialog-close]').click();
+  await a.page.locator('[data-action=character-peer][data-id="'+B+'"]').click();
+  assert.match(await a.page.locator('#dialog').innerText(),/Camille/);
+  assert.doesNotMatch(await a.page.locator('#dialog').innerText(),/Classe privée|Poids|Semaines validées/);
+  assert.equal(await a.page.locator('#dialog .campaign-cell').count(),9);
+  await a.page.locator('#dialog [data-action=dialog-close]').click();
   assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
   assert.equal(links.length,0);
   assert.match(await a.page.locator('#main').innerText(),/Padel/);

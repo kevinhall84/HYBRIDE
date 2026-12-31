@@ -47,3 +47,9 @@ assert.throws(()=>{const b=buildFit({sport:2});F.parse(b.buffer.slice(b.byteOffs
 assert.throws(()=>F.parse(new ArrayBuffer(3)));
 const corrupt=buildFit({});corrupt[20]^=1;assert.throws(()=>F.parse(corrupt.buffer.slice(corrupt.byteOffset,corrupt.byteOffset+corrupt.byteLength)),/CRC/);
 console.log('Tests core + FIT : OK');
+
+const chain=(...parts)=>{const b=Buffer.concat(parts);return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);};
+assert.equal(F.parse(chain(buildFit(),buildFit())).length,2);
+assert.equal(F.parse(chain(buildFit({sport:2}),buildFit())).length,1);
+assert.throws(()=>F.parse(chain(buildFit(),corrupt)),/CRC/);
+assert.throws(()=>F.parse(chain(buildFit(),Buffer.from([1]))));

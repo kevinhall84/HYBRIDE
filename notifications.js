@@ -17,6 +17,8 @@ function collect(before,next,today=C.isoDate(),at=new Date().toISOString()){
   put('xp:'+reason.slice(0,230),'xp','+'+delta+' XP obtenus','Total : '+b.xp+' XP');
  }
  if(C.RANKS.indexOf(b.rank)>C.RANKS.indexOf(a.rank))put('rank:'+b.rank.name,'rank','Nouveau rang : '+b.rank.name,'Progression récompensée');
+ const previousPhases=P.mainQuest(before,today).phases,phases=P.mainQuest(next,today).phases;
+ phases.forEach((phase,i)=>{if(phase.done&&!previousPhases[i]?.done)put('phase:'+(i+1),'info','Phase de quête accomplie',phase.name);});
  const oldTitles=new Set(S.titles(before,today).filter(t=>t.unlocked).map(t=>t.id));
  for(const t of S.titles(next,today).filter(x=>x.unlocked&&!oldTitles.has(x.id)))put('title:'+t.id,'title','Titre débloqué',t.name);
  for(const w of Object.values(b.weeks))if(w.valid&&!a.weeks[w.week]?.valid)put('week:'+w.week,'week','Objectif hebdomadaire atteint','Semaine du '+w.week);

@@ -1,4 +1,4 @@
-# HYBRIDE — Journal sportif (V4.0.0)
+# HYBRIDE — Journal sportif (V4.1.0)
 
 PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 12.
 
@@ -199,3 +199,10 @@ Déploiement : appliquer `supabase/v385_garmin_backoff.sql`, déployer `garmin-s
 - Déploiement : vérifier que V3.9 est déjà appliquée, appliquer `supabase/v40_circle_snapshot.sql` (fonction seule, révision du journal du demandeur et alignement total/mensuel), redéployer Garmin à partir du bundle, exécuter `npm test`, publier Pages.
 
 Vérification de publication : `npm run check-release` contrôle les versions des assets, du cache, du format et les dépendances Garmin ; `npm run coverage` mesure la couverture V8 des suites de logique métier (pas de mesure de couverture Playwright/SQL). Le rapport ne constitue pas un audit de sécurité exhaustif.
+
+## V4.1.0 — Identité de l’athlète
+- Fiche personnelle même sans partage : classe calculée sur les 60 derniers jours, XP, rang, titre équipé et campagne de neuf semaines ; fiche des membres depuis les données déjà partagées uniquement. La classe reste privée, sans XP ni règle sportive supplémentaire.
+- Chapitres mensuels cosmétiques et chronique tirée des récompenses collectives serveur existantes, campement dans le Cercle, échos des titres acquis.
+- Fenêtre système pour nouveaux titres secrets, phases de quête et récompenses mensuelles; identifiants déterministes et lecture synchronisée. Aucun rejeu automatique de l'historique; fermeture explicite marque les notifications comme lues. Hors ligne, une même célébration peut être visible sur deux appareils avant synchronisation.
+- Copie de série sans déplacement de page, regroupement XP seulement pour une activité unique, cible facultative explicite, CRC de chaque segment FIT chaîné, chemin de test indépendant du répertoire courant.
+- Format JSON 12 conservé, aucune migration SQL ni table; redéployer Garmin à partir du bundle pour les nouvelles notifications de phase, puis publier Pages.

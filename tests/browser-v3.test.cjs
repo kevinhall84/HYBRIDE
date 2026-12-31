@@ -92,10 +92,14 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.match(await a.page.locator('#dialog').innerText(),/Classe privée/);
   assert.equal(await a.page.locator('#dialog .campaign-cell').count(),9);
   await a.page.locator('#dialog [data-action=dialog-close]').click();
-  await a.page.locator('[data-action=character-peer][data-id="'+B+'"]').click();
+  await a.page.locator('.friend-avatar[data-action=character-peer][data-id="'+B+'"]').click();
   assert.match(await a.page.locator('#dialog').innerText(),/Camille/);
   assert.doesNotMatch(await a.page.locator('#dialog').innerText(),/Classe privée|Poids|Semaines validées/);
   assert.equal(await a.page.locator('#dialog .campaign-cell').count(),9);
+  await a.page.locator('#dialog [data-action=dialog-close]').click();
+  const friendName=a.page.locator('.friend-name[data-action=character-peer][data-id="'+B+'"]');
+  assert.match(await friendName.innerText(),/Camille.*›/s);await friendName.click();
+  assert.match(await a.page.locator('#dialog').innerText(),/Camille/);
   await a.page.locator('#dialog [data-action=dialog-close]').click();
   assert.match(await a.page.locator('#main').innerText(),/Camille/);assert.match(await b.page.locator('#main').innerText(),/Classement/);
   assert.equal(links.length,0);

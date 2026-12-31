@@ -1,4 +1,4 @@
-# HYBRIDE — Journal sportif (V4.1.0)
+# HYBRIDE — Journal sportif (V4.1.1)
 
 PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 12.
 
@@ -206,3 +206,6 @@ Vérification de publication : `npm run check-release` contrôle les versions de
 - Fenêtre système pour nouveaux titres secrets, phases de quête et récompenses mensuelles; identifiants déterministes et lecture synchronisée. Aucun rejeu automatique de l'historique; fermeture explicite marque les notifications comme lues. Hors ligne, une même célébration peut être visible sur deux appareils avant synchronisation.
 - Copie de série sans déplacement de page, regroupement XP seulement pour une activité unique, cible facultative explicite, CRC de chaque segment FIT chaîné, chemin de test indépendant du répertoire courant.
 - Format JSON 12 conservé, aucune migration SQL ni table; redéployer Garmin à partir du bundle pour les nouvelles notifications de phase, puis publier Pages.
+
+## V4.1.1 — Finition
+- Le pseudo et son chevron ouvrent la même fiche que l’avatar dans le Cercle. Aucun changement de données, de règles ou de serveur.

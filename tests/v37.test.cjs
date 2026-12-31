@@ -15,7 +15,7 @@ assert.equal(W.report(s,'2026','2027-01-01').partial,true);
 const fresh=C.fresh('2027-01-01');assert.equal(W.notificationEntries(fresh,'2027-01-01').length,0);
 const e=W.notificationEntries(s,'2027-01-01','2027-01-01T10:00:00Z');assert.deepEqual(e.map(x=>x.id),['wrapped:2026-12','wrapped:2026']);s.notifications.push(...e);
 assert.equal(W.notificationEntries(s,'2027-01-02').length,0);
-const clean=C.cleanBackup(s,'2027-01-02');assert.equal(clean.version,11);assert.equal(clean.notifications.length,2);
+const clean=C.cleanBackup(s,'2027-01-02');assert.equal(clean.version,12);assert.equal(clean.notifications.length,2);
 const l=JSON.parse(JSON.stringify(clean));l.notifications[0].read=true;const m=M.merge(clean,l,clean);assert.equal(m.journal.notifications.filter(n=>n.read).length,1);assert.equal(m.journal.notifications.length,2);
 assert.equal(S.rarityFor('monarch'),'legendary');assert.equal(S.rarityFor('first'),'common');assert.equal(S.titleByName('Premier pas').id,'first');
 s.profile.equipped='first';assert.equal(S.equipped(s,'2027-01-02').name,'Premier pas');s.profile.equipped='monarch';assert.equal(S.equipped(s,'2027-01-02'),null);s.profile.sharing=false;assert.equal(S.summary(s,'2027-01-02'),null);

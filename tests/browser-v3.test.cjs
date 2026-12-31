@@ -61,7 +61,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   }
   async function login(d,email){await d.page.locator('#login-form input[name=email]').fill(email);await d.page.locator('#login-form input[name=password]').fill('pw');await d.page.getByRole('button',{name:'Me connecter'}).click();await d.page.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
   async function sharing(d){const p=d.page;await p.locator('[data-action=settings]').click();await p.locator('[data-tab=profile]').click();await p.locator('#profile-form input[name=sharing]').check();await p.locator('#profile-form input[name=circleSharing]').check();await p.locator('#profile-form input[name=feedSharing]').check();await p.locator('#profile-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');}
-  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,11);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
+  const a=await device();await login(a,'a@example.invalid');assert.equal(db.get(A).journal.version,12);assert.equal(db.get(A).journal.weights[0].kg,60);await sharing(a);
   await a.page.locator('.nav [data-tab=home]').click();await a.page.locator('[data-action=wrapped-open]').first().click();await a.page.locator('.wrapped-slide').waitFor();await a.page.waitForFunction(()=>{const img=document.querySelector('.wrapped-orbit img');return img?.complete&&img.naturalWidth>0;});
   await a.page.locator('[data-action=wrapped-next]').click();assert.match(await a.page.locator('.wrapped-slide').innerText(),/DISCIPLINES/);
   await a.page.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined,configurable:true}));
@@ -112,6 +112,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.equal(await a.page.locator('#friend-form').count(),0);
   assert.equal(await a.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  // Custom names and optional third workout on a mobile viewport.
+  const p=b.page;await p.locator('.nav [data-tab=strength]').click();
+  assert.equal(await p.locator('[data-action=start][data-plan=C]').count(),0);
+  await p.locator('[data-tab=program]').click();await p.locator('[name=nameA]').fill('Haut du corps');await p.locator('[name=nameB]').fill('Jambes');
+  await p.locator('[name=enableC]').check();await p.locator('[name=nameC]').fill('Bras');
+  await p.locator('.optional-plan-editor summary').filter({hasText:'Bras'}).click();await p.locator('[name=planC][value=hammerCurl]').check();
+  await p.locator('#program-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  await p.locator('button.back[data-tab=strength]').click();assert.match(await p.locator('[data-action=start][data-plan=A]').innerText(),/Haut du corps/);
+  await p.locator('[data-action=start][data-plan=C]').click();await p.locator('[name=hammerCurl-r0]').fill('12');await p.locator('[name=hammerCurl-l0]').fill('8');await p.locator('#strength-form button[type=submit]').click();
+  await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');assert.equal(db.get(B).journal.workouts.find(w=>w.plan==='C').exercises.hammerCurl[0].load,8);
+  await p.locator('[data-tab=program]').click();await p.locator('[name=enableC]').uncheck();await p.locator('#program-form button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#sync-status').dataset.kind==='ok');
+  await p.locator('button.back[data-tab=strength]').click();assert.equal(await p.locator('[data-action=start][data-plan=C]').count(),0);assert.match(await p.locator('#main').innerText(),/Séance C · Bras/);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
   console.log('V3 navigateur : deux comptes distincts, migration, profil, saisie rapide, cercle automatique, répétition, partage et mobile OK');
  }finally{await browser.close();server.close();}

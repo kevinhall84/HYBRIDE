@@ -182,3 +182,9 @@ Fond bleu nuit #1B1E34 légèrement transparent et séparation #343D56 pour la b
 Contrôle toutes les 5 minutes de 05:30 inclus à 23:30 exclu (Europe/Paris, changements d’heure automatiques), contrôle manuel possible à toute heure, deux nouvelles tentatives espacées sur erreurs HTTP temporaires (500/502/503/504) et délais réseau. Budget de récupération de 65 secondes, pas de réessai immédiat sur 401/403/429. Pour une limite 429, pause persistante d’au moins une heure, ou davantage si Retry-After le demande. Les clés refusées sont contrôlées automatiquement au maximum toutes les 6 heures (contrôle manuel disponible). Aucun changement du format du journal, du seuil d’activation ou du dédoublonnage.
 
 Déploiement : appliquer `supabase/v385_garmin_backoff.sql`, déployer `garmin-sync` avec les modules habituels plus `garmin-retry.js`, puis appliquer `supabase/v385_garmin_schedule.sql` et publier Pages.
+
+## V3.9.0 — Programmes personnalisés
+- Musculation → Personnaliser mes séances : noms libres (45 caractères), catalogue de 44 exercices classés par zone musculaire, matériel indiqué, séance C facultative.
+- Les identifiants A/B/C restent stables. Renommer une séance ne modifie aucun entraînement, record, XP ni objectif ; l'historique affiche le nom actuel. Désactiver C retire uniquement son programme, pas son historique. Les objectifs hebdomadaires restent indépendants.
+- Déploiement : appliquer `supabase/v39_program.sql` (format 12, compatible 1–11 en lecture ; refus des rétrogradations), redéployer `garmin-sync` avec le nouveau core.js, puis publier GitHub Pages. Aucun nouveau service ni table.
+- Tests : `npm test` comprend migration, catalogue, noms, séance C, conservation des records, fusion et parcours navigateur.

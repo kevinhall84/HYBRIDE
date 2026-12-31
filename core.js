@@ -1,7 +1,7 @@
 /* HYBRIDE • Pure logic, no network. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridCore=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
-const DAY=86400000, VERSION=11, RANKS=[{name:'D',title:'Novice',xp:0,weeks:0},{name:'D+',title:'Éveillé',xp:1000,weeks:1},{name:'C',title:'Aspirant',xp:2000,weeks:3},{name:'C+',title:'Déterminé',xp:4000,weeks:6},{name:'B',title:'Athlète régulier',xp:6000,weeks:10},{name:'B+',title:'Athlète aguerri',xp:9000,weeks:15},{name:'A',title:'Athlète confirmé',xp:12000,weeks:20},{name:'A+',title:'Athlète d’élite',xp:16000,weeks:28},{name:'S',title:'Sommet',xp:20000,weeks:36},{name:'SS',title:'Maître HYBRIDE',xp:30000,weeks:52}];
+const DAY=86400000, VERSION=12, RANKS=[{name:'D',title:'Novice',xp:0,weeks:0},{name:'D+',title:'Éveillé',xp:1000,weeks:1},{name:'C',title:'Aspirant',xp:2000,weeks:3},{name:'C+',title:'Déterminé',xp:4000,weeks:6},{name:'B',title:'Athlète régulier',xp:6000,weeks:10},{name:'B+',title:'Athlète aguerri',xp:9000,weeks:15},{name:'A',title:'Athlète confirmé',xp:12000,weeks:20},{name:'A+',title:'Athlète d’élite',xp:16000,weeks:28},{name:'S',title:'Sommet',xp:20000,weeks:36},{name:'SS',title:'Maître HYBRIDE',xp:30000,weeks:52}];
 const QUESTS=[
 {id:'mobility',name:'Mobilité hanches & chevilles',detail:'5 min de mouvements doux et contrôlés (version courte).',time:'5 min'},
 {id:'core',name:'Gainage face & côtés',detail:'3 tours : 20 s face, 20 s de chaque côté ; repos court.',time:'4–5 min'},
@@ -28,6 +28,7 @@ B:{title:'Unilatéral & gainage',description:'Un complément à A pour travaille
 {id:'lateral',name:'Élévations latérales',sets:2,reps:'12–15',defaultReps:12,load:'par haltère',tip:'Charge légère, amplitude confortable.'},
 {id:'calf',name:'Mollets debout',sets:2,reps:'12–20',defaultReps:15,load:'charge totale',tip:'Montée et descente lentes. Appui si besoin.'}]}
 };
+PLANS.C={title:'Séance complémentaire',description:'Entraîne-toi selon ton programme et ta récupération.',exercises:[]};
 const LEGACY_ROW={id:'rowone',name:'Rowing unilatéral',sets:3,reps:'8–12 / côté',defaultReps:10,load:'haltère',tip:'Appui stable, éviter la rotation du tronc.'};
 const EXTRA_EXERCISES=[
  {id:'bodySquat',name:'Squat au poids du corps',sets:3,reps:'10–15',defaultReps:12,load:'sans charge',tip:'Descente contrôlée.',equipment:'body'},
@@ -43,9 +44,37 @@ const EXTRA_EXERCISES=[
  {id:'cableRow',name:'Tirage horizontal',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Dos stable.',equipment:'gym'},
  {id:'latPull',name:'Tirage vertical',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Tire devant la poitrine.',equipment:'gym'},
  {id:'legCurl',name:'Leg curl',sets:3,reps:'10–15',defaultReps:12,load:'charge affichée',tip:'Contrôle le retour.',equipment:'gym'},
- {id:'machinePress',name:'Développé épaules machine',sets:2,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Règle le siège.',equipment:'gym'}
+ {id:'machinePress',name:'Développé épaules machine',sets:2,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Règle le siège.',equipment:'gym'},
+ {id:'hammerCurl',name:'Curl marteau haltères',sets:3,reps:'8–12',defaultReps:10,load:'par haltère',tip:'Prise neutre, coudes près du corps.',equipment:'dumbbell'},
+ {id:'dbCurl',name:'Curl biceps haltères',sets:3,reps:'8–12',defaultReps:10,load:'par haltère',tip:'Évite de balancer le buste.',equipment:'dumbbell'},
+ {id:'overheadTriceps',name:'Extension triceps haltère',sets:2,reps:'10–15',defaultReps:12,load:'charge totale',tip:'Bras stables, amplitude confortable.',equipment:'dumbbell'},
+ {id:'dbIncline',name:'Développé incliné haltères',sets:3,reps:'8–12',defaultReps:10,load:'par haltère',tip:'Banc réglé et stable.',equipment:'gym'},
+ {id:'rearDelt',name:'Oiseau haltères',sets:2,reps:'12–15',defaultReps:12,load:'par haltère',tip:'Charge légère, mouvement contrôlé.',equipment:'dumbbell'},
+ {id:'splitSquat',name:'Squat bulgare',sets:3,reps:'8–12 / jambe',defaultReps:10,load:'sans charge',tip:'Appui arrière stable, adapte l’amplitude.',equipment:'body'},
+ {id:'dbSplitSquat',name:'Squat bulgare haltères',sets:3,reps:'8–12 / jambe',defaultReps:10,load:'par haltère',tip:'Appui arrière stable, charge maîtrisée.',equipment:'dumbbell'},
+ {id:'stepUp',name:'Step-up',sets:3,reps:'8–12 / jambe',defaultReps:10,load:'par haltère (optionnel)',tip:'Utilise un support stable et adapté.',equipment:'body'},
+ {id:'hipThrust',name:'Hip thrust',sets:3,reps:'8–12',defaultReps:10,load:'charge totale',tip:'Appui stable, contrôle du bassin.',equipment:'gym'},
+ {id:'barSquat',name:'Squat barre',sets:3,reps:'6–10',defaultReps:8,load:'charge totale',tip:'Utilise des sécurités adaptées.',equipment:'gym'},
+ {id:'barDeadlift',name:'Soulevé de terre barre',sets:3,reps:'5–8',defaultReps:6,load:'charge totale',tip:'Technique maîtrisée, charge progressive.',equipment:'gym'},
+ {id:'legExtension',name:'Leg extension',sets:3,reps:'10–15',defaultReps:12,load:'charge affichée',tip:'Contrôle le retour.',equipment:'gym'},
+ {id:'cableTriceps',name:'Extension triceps poulie',sets:3,reps:'10–15',defaultReps:12,load:'charge affichée',tip:'Coudes fixes, mouvement contrôlé.',equipment:'gym'},
+ {id:'cableCurl',name:'Curl biceps poulie',sets:3,reps:'10–15',defaultReps:12,load:'charge affichée',tip:'Buste stable.',equipment:'gym'},
+ {id:'facePull',name:'Face pull poulie',sets:2,reps:'12–15',defaultReps:12,load:'charge affichée',tip:'Tire vers le visage sans forcer.',equipment:'gym'},
+ {id:'chestPress',name:'Développé pectoraux machine',sets:3,reps:'8–12',defaultReps:10,load:'charge affichée',tip:'Règle le siège, mouvement contrôlé.',equipment:'gym'},
+ {id:'crunch',name:'Crunch au sol',sets:2,reps:'10–15',defaultReps:12,load:'sans charge',tip:'Enroule doucement le haut du dos.',equipment:'body'},
+ {id:'bandPullApart',name:'Écarté élastique',sets:2,reps:'12–15',defaultReps:12,load:'sans charge',tip:'Garde la tension contrôlée.',equipment:'band'}
 ];
 const CATALOG=Object.fromEntries([...PLANS.A.exercises,...PLANS.B.exercises,LEGACY_ROW,...EXTRA_EXERCISES].map(e=>[e.id,e]));
+const EXERCISE_GROUPS=[
+ ['Jambes & fessiers',['goblet','bodySquat','lunge','bodyLunge','splitSquat','dbSplitSquat','stepUp','rdl','barDeadlift','bridge','bodyBridge','hipThrust','barSquat','legpress','legCurl','legExtension','calf']],
+ ['Dos',['row','rowone','bandRow','pullup','cableRow','latPull','proneW']],
+ ['Pectoraux',['push','bodyPush','floorpress','bench','dbIncline','chestPress']],
+ ['Épaules',['press','lateral','machinePress','rearDelt','facePull','bandPullApart']],
+ ['Bras',['hammerCurl','dbCurl','cableCurl','overheadTriceps','cableTriceps']],
+ ['Gainage & abdos',['deadbug','birdDog','crunch']]
+];
+function planName(plan,profile){return profile?.planNames?.[plan]||PLANS[plan]?.title||'Séance '+plan;}
+function activePlans(profile){return ['A','B',...(profile?.plans?.C?.length?['C']:[])];}
 const SPORTS={strength:'Musculation (résumé)',padel:'Padel',tennis:'Tennis',ski:'Ski',cycling:'Vélo',swimming:'Natation',hiking:'Randonnée',walking:'Marche',yoga:'Yoga / mobilité',other:'Autre sport'};
 const EQUIPMENT={body:'Poids du corps',dumbbell:'Haltères',vest:'Gilet lesté',band:'Élastiques',pullup:'Barre de traction',gym:'Salle / machines'};
 const PROGRAMS={
@@ -60,7 +89,7 @@ function suggestedProgram(mode,equipment){
  const substitutes={goblet:'bodySquat',push:'bodyPush',row:allowed.has('band')?'bandRow':allowed.has('pullup')?'pullup':'proneW',rdl:'bodyBridge',press:'bodyPush',lunge:'bodyLunge',floorpress:'bodyPush',bridge:'bodyBridge',lateral:'proneW'};
  return Object.fromEntries(['A','B'].map(k=>[k,[...new Set(list[k].map(id=>id==='proneW'&&allowed.has('band')?'bandRow':id==='proneW'&&allowed.has('pullup')?'pullup':allowed.has(equipmentFor(CATALOG[id]))?id:substitutes[id]).filter(Boolean))]]));
 }
-function defaultProfile(legacy=true){return {name:legacy?'Kévin':'Athlète',configured:legacy,goal:'',equipment:legacy?['body','dumbbell','vest']:['body'],sports:[],plans:JSON.parse(JSON.stringify(legacy?PROGRAMS.home:PROGRAMS.body)),weightTarget:legacy?65:null,legacyWeightBonus:legacy,sharing:false,equipped:'',coopUnlocked:false,feedSharing:false,circleSharing:false};}
+function defaultProfile(legacy=true){return {name:legacy?'Kévin':'Athlète',configured:legacy,goal:'',equipment:legacy?['body','dumbbell','vest']:['body'],sports:[],plans:{...JSON.parse(JSON.stringify(legacy?PROGRAMS.home:PROGRAMS.body)),C:[]},planNames:{A:PLANS.A.title,B:PLANS.B.title,C:PLANS.C.title},weightTarget:legacy?65:null,legacyWeightBonus:legacy,sharing:false,equipped:'',coopUnlocked:false,feedSharing:false,circleSharing:false};}
 function planExercises(plan,record={},profile){
  if(!Object.hasOwn(PLANS,plan))return [];
  const keys=Object.keys(record);
@@ -69,7 +98,7 @@ function planExercises(plan,record={},profile){
   const ordered=[...PLANS[plan].exercises.map(e=>e.id),'rowone',...keys];
   return [...new Set(ordered)].filter(k=>Object.hasOwn(record,k)&&Object.hasOwn(CATALOG,k)).map(k=>CATALOG[k]);
  }
- return (profile?.plans?.[plan]||PROGRAMS.home[plan]).map(id=>CATALOG[id]).filter(Boolean);
+ return (profile?.plans?.[plan]||PROGRAMS.home[plan]||[]).map(id=>CATALOG[id]).filter(Boolean);
 }
 function goalsAt(state,week){
  return [...(state.goals||[])].filter(x=>x.week<=week).sort((a,b)=>a.week.localeCompare(b.week)).at(-1)||{strength:2,run:2,other:0};
@@ -189,7 +218,7 @@ function garminDetails(x){
 }
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
- if(!s||typeof s!=='object'||![1,2,3,4,5,6,7,8,9,10,VERSION].includes(s.version))fail('version non prise en charge.');
+ if(!s||typeof s!=='object'||![1,2,3,4,5,6,7,8,9,10,11,VERSION].includes(s.version))fail('version non prise en charge.');
  if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
@@ -232,7 +261,9 @@ function cleanBackup(s,today=isoDate()){
   const p=s.profile;if(!p||!str(p.name,40)||!p.name.trim()||!str(p.goal,200)||typeof p.configured!=='boolean'||typeof p.sharing!=='boolean'||typeof p.legacyWeightBonus!=='boolean'||!str(p.equipped,60)||!(p.weightTarget===null||num(p.weightTarget,20,300)))fail('profil.');
   const selection=(a,obj)=>Array.isArray(a)&&a.every(x=>typeof x==='string'&&Object.hasOwn(obj,x));
   if(!selection(p.equipment,EQUIPMENT)||!selection(p.sports,SPORTS)||!p.plans||!['A','B'].every(k=>selection(p.plans[k],CATALOG)&&p.plans[k].length>=1&&p.plans[k].length<=12))fail('programme.');
-  profile={name:p.name.trim(),configured:p.configured,goal:p.goal,equipment:[...new Set(p.equipment)],sports:[...new Set(p.sports)],plans:{A:[...new Set(p.plans.A)],B:[...new Set(p.plans.B)]},weightTarget:p.weightTarget,legacyWeightBonus:p.legacyWeightBonus,sharing:s.version>=6&&p.sharing,equipped:p.equipped,coopUnlocked:p.coopUnlocked===true,feedSharing:s.version>=9&&p.feedSharing===true,circleSharing:s.version>=10&&p.sharing===true&&p.circleSharing===true};
+  const c=p.plans.C??[];if(!selection(c,CATALOG)||c.length>12)fail('programme C.');
+  const planNames={};for(const k of ['A','B','C']){const name=p.planNames?.[k]??PLANS[k].title;if(!str(name,45)||!name.trim())fail('nom de séance.');planNames[k]=name.trim();}
+  profile={name:p.name.trim(),configured:p.configured,goal:p.goal,equipment:[...new Set(p.equipment)],sports:[...new Set(p.sports)],plans:{A:[...new Set(p.plans.A)],B:[...new Set(p.plans.B)],C:[...new Set(c)]},planNames,weightTarget:p.weightTarget,legacyWeightBonus:p.legacyWeightBonus,sharing:s.version>=6&&p.sharing,equipped:p.equipped,coopUnlocked:p.coopUnlocked===true,feedSharing:s.version>=9&&p.feedSharing===true,circleSharing:s.version>=10&&p.sharing===true&&p.circleSharing===true};
   if(!Array.isArray(s.goals))fail('objectifs hebdomadaires.');
   const seen=new Set();for(const g of s.goals){if(!g||!validDate(g.week,addDays(today,7))||weekOf(g.week)!==g.week||g.week<s.createdWeek||seen.has(g.week)||!['strength','run','other'].every(k=>Number.isInteger(g[k])&&num(g[k],0,7)))fail('objectifs hebdomadaires.');seen.add(g.week);goals.push({week:g.week,strength:g.strength,run:g.run,other:g.other});}
   goals.sort((a,b)=>a.week.localeCompare(b.week));
@@ -286,5 +317,5 @@ function cleanBackup(s,today=isoDate()){
  });
  return journal;
 }
-return {DAY,VERSION,RANKS,QUESTS,PLANS,CATALOG,SPORTS,EQUIPMENT,PROGRAMS,equipmentFor,suggestedProgram,defaultProfile,goalsAt,completion,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup,matchingRun,garminDetails};
+return {DAY,VERSION,RANKS,QUESTS,PLANS,CATALOG,EXERCISE_GROUPS,planName,activePlans,SPORTS,EQUIPMENT,PROGRAMS,equipmentFor,suggestedProgram,defaultProfile,goalsAt,completion,planExercises,isoDate,dayNumber,fromDay,addDays,weekOf,weekDiff,validDate,id,questList,fresh,weightBonus:legacyWeightBonus,weightProgress,rollingWeights,preserveAchievements,pauseRange,pauseGroups,strengthSuggestion,calculate,fmtDuration,fmtPace,cleanBackup,matchingRun,garminDetails};
 });

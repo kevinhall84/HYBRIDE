@@ -1,13 +1,13 @@
 {
   "name": "hybride-pwa",
-  "version": "3.8.5",
+  "version": "3.9.0",
   "description": "Journal HYBRIDE PWA avec synchronisation privée Supabase",
   "main": "app.js",
   "directories": {
     "test": "tests"
   },
   "scripts": {
-    "test": "node tests/core.test.cjs && node tests/ui.test.cjs && node tests/sync.test.cjs && node tests/v21.test.cjs && node tests/v22.test.cjs && node tests/v30.test.cjs && node tests/v32.test.cjs && node tests/v33.test.cjs && node tests/v36.test.cjs && node tests/v37.test.cjs && node tests/v38.test.cjs && node tests/v381.test.cjs && node tests/garmin-retry.test.cjs && node tests/garmin.test.cjs && node tests/sw.test.cjs && node tests/browser.test.cjs && node tests/browser-v3.test.cjs"
+    "test": "node tests/core.test.cjs && node tests/ui.test.cjs && node tests/sync.test.cjs && node tests/v21.test.cjs && node tests/v22.test.cjs && node tests/v30.test.cjs && node tests/v32.test.cjs && node tests/v33.test.cjs && node tests/v36.test.cjs && node tests/v37.test.cjs && node tests/v38.test.cjs && node tests/v381.test.cjs && node tests/v39.test.cjs && node tests/garmin-retry.test.cjs && node tests/garmin.test.cjs && node tests/sw.test.cjs && node tests/browser.test.cjs && node tests/browser-v3.test.cjs"
   },
   "keywords": [],
   "author": "",

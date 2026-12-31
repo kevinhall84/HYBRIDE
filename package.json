@@ -1,6 +1,6 @@
 {
   "name": "hybride-pwa",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "Journal HYBRIDE PWA avec synchronisation privée Supabase",
   "main": "app.js",
   "directories": {

@@ -1,6 +1,6 @@
-# HYBRIDE — Journal sportif (V2.2.0)
+# HYBRIDE — Journal sportif (V4.0.0)
 
-PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 4.
+PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Supabase et sauvegarde des données validées. Le design, les règles XP hors poids sont conservées. Les anciens journaux V1/V2.0 (format JSON 1) sont automatiquement migrés au format 12.
 
 ## Connexion et migration
 
@@ -14,7 +14,7 @@ PWA personnelle en français, hébergée sur GitHub Pages. Connexion privée Sup
 
 - La page et le code restent publics. Les données validées ne sont pas publiées sur GitHub. Les fichiers FIT entiers restent sur l'appareil.
 - Supabase Auth par adresse e-mail et mot de passe. Inscriptions publiques et anonymes désactivées dans le tableau de bord. RLS et privilèges SQL limitent lecture, création et modification au seul compte initial confirmé. Aucune clé secrète dans le code ; la clé publishable n'accorde pas les droits de ce compte.
-- La sauvegarde distante est un document JSON versionné par le serveur. Mise à jour conditionnelle par révision pour empêcher l'écrasement concurrent, fusion à trois voies par activité, date de pesée, quête et pause. Les rangs acquis ne diminuent pas. Les imports FIT sont dédoublonnés par identifiant FIT. Un conflit non résolu bloque les nouvelles écritures locales ; les deux versions sont exportables et la dernière résolution reste archivée localement.
+- La sauvegarde distante est un document JSON versionné par le serveur. Mise à jour conditionnelle par révision pour empêcher l'écrasement concurrent, fusion à trois voies par activité, date de pesée, quête et pause. Les rangs justifiés par l’historique ne diminuent pas à cause de l’inactivité ; une correction peut les modifier. Les imports FIT sont dédoublonnés par identifiant FIT. Un conflit non résolu bloque les nouvelles écritures locales ; les deux versions sont exportables et la dernière résolution reste archivée localement.
 - Sauvegarde locale puis synchronisation après les changements, à la réouverture, au retour en ligne, toutes les 20 secondes en utilisation et via le bouton de synchronisation. Les données non synchronisées peuvent être perdues lors d'un effacement du stockage. Le mode hors ligne requiert une session précédemment ouverte sur cet appareil. Le cache local, y compris les anciens journaux V1 et les archives de conflits, n'est pas chiffré par HYBRIDE ; ne pas utiliser sur un appareil partagé non sécurisé.
 - Les brouillons musculation non validés restent locaux. L'export/import JSON reste disponible ; restaurer un JSON remplace volontairement le journal après confirmation. Les données V1 originales sont conservées sur l'appareil et migrées une seule fois.
 - La date de départ la plus ancienne et le rang maximal sont conservés lors d'une fusion initiale. Sans historique commun entre deux journaux V1, une absence d'entrée ne peut pas être distinguée d'une suppression antérieure ; vérifier la fusion initiale.
@@ -188,3 +188,14 @@ Déploiement : appliquer `supabase/v385_garmin_backoff.sql`, déployer `garmin-s
 - Les identifiants A/B/C restent stables. Renommer une séance ne modifie aucun entraînement, record, XP ni objectif ; l'historique affiche le nom actuel. Désactiver C retire uniquement son programme, pas son historique. Les objectifs hebdomadaires restent indépendants.
 - Déploiement : appliquer `supabase/v39_program.sql` (format 12, compatible 1–11 en lecture ; refus des rétrogradations), redéployer `garmin-sync` avec le nouveau core.js, puis publier GitHub Pages. Aucun nouveau service ni table.
 - Tests : `npm test` comprend migration, catalogue, noms, séance C, conservation des records, fusion et parcours navigateur.
+
+## V4.0.0 — Fiabilité, pérennité et simplicité
+- Format JSON **12 inchangé**. Navigation à quatre destinations, accueil compact, raccourcis directs, progression XP et semaines, campement et couleurs des rangs. Les quêtes, titres, records, historiques, bilans et Wrapped sont conservés.
+- Notifications regroupées uniquement à l’affichage ; identifiants `rank:...` et `title:...` et données du fil inchangés. Saisie de récupération par choix explicites, pesée préremplie à confirmer, copie de série précédente sans validation automatique.
+- Contrôle CRC FIT, CSP côté page, marge d’un jour à la lecture des journaux ; formulaires d’activités restent bornés à aujourd’hui. Ouverture hors ligne avec timeout de navigation de 3 secondes. Les mises à jour attendent la fermeture des anciennes fenêtres, avec avertissement.
+- Polling de 20 secondes : lecture légère de la révision si journal propre et format déjà confirmé, chargement complet uniquement si nécessaire. Les écritures gardent la fusion et le verrou optimiste. Pas de nouvelle table.
+- Garmin : lease existant + délai minimum d’une minute entre contrôles par membre, sélection des anciens contrôles en priorité, exclusion des backoffs. Créneaux horaires inchangés. Déploiement reproductible : `node scripts/bundle-garmin.cjs --json` produit le paquet exact depuis le code racine. Le script accepte aussi un répertoire temporaire en argument.
+- Réglages : diagnostic, effacement des données locales de ce compte après vérification de la révision distante (bloqué si brouillon, conflit ou archive), avertissement appareils partagés. La suppression ne concerne pas les éventuelles archives V1 non attribuées.
+- Déploiement : vérifier que V3.9 est déjà appliquée, appliquer `supabase/v40_circle_snapshot.sql` (fonction seule, révision du journal du demandeur et alignement total/mensuel), redéployer Garmin à partir du bundle, exécuter `npm test`, publier Pages.
+
+Vérification de publication : `npm run check-release` contrôle les versions des assets, du cache, du format et les dépendances Garmin ; `npm run coverage` mesure la couverture V8 des suites de logique métier (pas de mesure de couverture Playwright/SQL). Le rapport ne constitue pas un audit de sécurité exhaustif.

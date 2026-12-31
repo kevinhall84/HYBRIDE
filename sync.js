@@ -6,6 +6,7 @@ const URL='https://kmxjoksepfifchopocfn.supabase.co',KEY='sb_publishable_teBHssy
 const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'hybride-auth-v2'}});
 const V1='hybride-journal-v1',ACTIVE='hybride-active-v2',prefix='hybride-journal-v2:',table='hybride_journal';
 const $=id=>document.getElementById(id);
+let remoteFormat=null,remoteRevision=null,lastChecked=null;
 let uid=null,env=null,raw=null,callbacks={},busy=false,conflict=null,scheduled=0,interval=0,changed=false,generation=0,published=null,circleCache=null,circleChecked=0,circlePending=null;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const valid=x=>C.cleanBackup(x,C.isoDate());
@@ -33,16 +34,16 @@ function setLocal(journal){
  write({...env,local:valid(journal),legacy:true});changed=true;status('En attente de synchronisation','pending');schedule(300);
 }
 function schedule(delay=0){clearTimeout(scheduled);scheduled=setTimeout(sync,delay);}
-function cleanRemote(row){if(!row)return null;return {...row,format:row.journal.version,journal:valid(row.journal)};}
+function cleanRemote(row){if(!row)return null;remoteFormat=row.journal.version;remoteRevision=row.revision;if(remoteFormat>C.VERSION)throw Error('Application obsolète · mets HYBRIDE à jour.');return {...row,format:row.journal.version,journal:valid(row.journal)};}
 function checked(result){if(result.error)throw result.error;return result.data;}
 function dirty(){return !env?.base||!M.sameJournal(env.local,env.base);}
 function timeLabel(t){return t?new Date(t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'jamais';}
-async function finish(next,row){
+async function finish(next,row,unchanged=false){
  const previous=env.local;
  const collectiveChanged=JSON.stringify(previous.circleAwards||[])!==JSON.stringify(next.circleAwards||[])||JSON.stringify(previous.circleTitles||[])!==JSON.stringify(next.circleTitles||[]);
  if(collectiveChanged){const annotated=clone(next);N?.collect(previous,annotated);annotated.rank=C.calculate(annotated).rank.name;if(!M.sameJournal(annotated,next)){next=annotated;changed=true;}}
  const updated=!M.sameJournal(previous,next);
- write({...env,local:next,base:clone(row.journal),revision:row.revision,lastSync:row.updated_at,legacy:false});
+ if(!unchanged)write({...env,local:next,base:clone(row.journal),revision:row.revision,lastSync:row.updated_at,legacy:false});
  conflict=null;if(updated)callbacks.state(clone(next));
  const g=generation,savedRaw=raw;await publishSummary(next,g,uid);
  if(next.profile.circleSharing&&g===generation&&raw===savedRaw){
@@ -53,7 +54,7 @@ async function finish(next,row){
    callbacks.circle?.(c);
   }}catch(e){if(g===generation)console.warn('HYBRIDE cercle:',e.code||e.message);}
  }else if(!next.profile.circleSharing){circleCache=null;circleChecked=0;callbacks.circle?.(null);}
- if(g===generation&&raw===savedRaw)status('Synchronisé · '+timeLabel(env.lastSync),'ok');
+ if(g===generation&&raw===savedRaw)status('Synchronisé · '+timeLabel(lastChecked||env.lastSync),'ok');
 }
 async function sync(){
  if(!uid||!env||busy||conflict)return;
@@ -64,7 +65,11 @@ async function sync(){
   const session=checked(await db.auth.getSession()).session;
   if(!session||session.user.id!==account){status('Session expirée · reconnecte-toi','error');return;}
   if(g!==generation)return;
-  const row=cleanRemote(checked(await db.from(table).select('journal,revision,updated_at').eq('user_id',account).maybeSingle()));
+  let row;
+  const meta=env.base&&remoteFormat===C.VERSION&&!dirty()?checked(await db.from(table).select('revision,updated_at').eq('user_id',account).maybeSingle()):null;
+  if(g!==generation||raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
+  if(meta&&meta.revision===env.revision){remoteRevision=meta.revision;lastChecked=new Date().toISOString();await finish(env.local,{...meta,journal:env.base,format:C.VERSION},true);return;}
+  const fetched=checked(await db.from(table).select('journal,revision,updated_at').eq('user_id',account).maybeSingle());if(g!==generation)return;row=cleanRemote(fetched);lastChecked=new Date().toISOString();
   if(g!==generation||raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
   let next=env.local;
   if(row){
@@ -91,7 +96,7 @@ async function sync(){
    if(raw!==start||localStorage.getItem(key())!==raw){changed=true;return;}
    await finish(saved.journal,saved);
   }
- }catch(e){if(g===generation){status('Non synchronisé · réessayer','error');console.warn('HYBRIDE sync:',e.code||e.message);}}
+ }catch(e){if(g===generation){status(remoteFormat>C.VERSION?'Mise à jour nécessaire · recharge HYBRIDE':'Non synchronisé · réessayer','error');console.warn('HYBRIDE sync:',e.code||e.message);}}
  finally{busy=false;if(changed&&uid)schedule(600);}
 }
 async function publishSummary(journal,g,account){
@@ -116,7 +121,7 @@ async function circle(force=false){
  if(circlePending)return circlePending;
  const promise=(async()=>{const result=checked(await db.rpc('hybride_circle_snapshot'));if(g!==generation||account!==uid)throw Error('Session terminée.');
   const c=result&&typeof result==='object'&&!Array.isArray(result)?result:{enabled:false,awards:[],titles:[]};
-  circleCache=c;circleChecked=Date.now();return c;
+  circleCache=c;circleChecked=Date.now();if(Number.isFinite(c.journal_revision)&&c.journal_revision>(env?.revision??0)){if(busy)changed=true;else schedule(300);}return c;
  })();circlePending=promise;
  try{return await promise;}finally{if(circlePending===promise)circlePending=null;}
 }
@@ -179,13 +184,13 @@ function showConflict(){
 }
 async function unlock(id){
  if(navigator.onLine){const member=checked(await db.from('hybride_members').select('user_id').eq('user_id',id).maybeSingle());if(!member)throw Error('Compte non autorisé');}
- generation++;published=null;let journal=read(id);localStorage.setItem(ACTIVE,id);
+ generation++;published=null;remoteFormat=null;remoteRevision=null;lastChecked=null;let journal=read(id);localStorage.setItem(ACTIVE,id);
  $('login-gate').hidden=true;$('app').hidden=false;
  callbacks.start(journal,uid,env.legacy);status('Chargé localement · synchronisation…','pending');
  schedule();clearInterval(interval);interval=setInterval(sync,20000);
 }
 function lock(message=''){
- generation++;circleCache=null;circleChecked=0;circlePending=null;uid=null;env=null;raw=null;conflict=null;published=null;clearTimeout(scheduled);clearInterval(interval);
+ generation++;remoteFormat=null;remoteRevision=null;lastChecked=null;circleCache=null;circleChecked=0;circlePending=null;uid=null;env=null;raw=null;conflict=null;published=null;clearTimeout(scheduled);clearInterval(interval);
  $('app').hidden=true;$('login-gate').hidden=false;$('login-message').textContent=message;
  if($('sync-dialog').open)$('sync-dialog').close();
  callbacks.lock?.();
@@ -218,6 +223,8 @@ async function logout(){
  try{checked(await db.auth.signOut({scope:'local'}));localStorage.removeItem(ACTIVE);lock();}
  catch(e){status('Déconnexion impossible · réessayer','error');}
 }
+function diagnostics(){return {client:C.VERSION,server:remoteFormat,revision:remoteRevision??env?.revision??null,lastCheck:lastChecked,lastSync:env?.lastSync??null,conflicts:conflict?.conflicts?.length||0,dirty:dirty()};}
+async function clearLocal(){if(!uid||!navigator.onLine||busy||dirty()||conflict)throw Error('Synchronise avant d’effacer les données locales.');const account=uid,g=generation;const localDraft=localStorage.getItem('hybride-draft-v2:'+account);if(localDraft&&localDraft!=='null')throw Error('Termine ou abandonne ton brouillon avant d’effacer le cache.');if(env.archive)throw Error('Un conflit est archivé : exporte-le avant toute suppression manuelle.');const row=checked(await db.from(table).select('revision').eq('user_id',account).maybeSingle());if(g!==generation||busy||dirty()||!row||row.revision!==env.revision)throw Error('La sauvegarde distante a changé. Synchronise puis réessaie.');checked(await db.auth.signOut({scope:'local'}));localStorage.removeItem(prefix+account);localStorage.removeItem('hybride-draft-v2:'+account);if(localStorage.getItem(ACTIVE)===account)localStorage.removeItem(ACTIVE);lock('Données locales effacées. Reconnecte-toi pour les retrouver.');}
 function exportArchive(){if(env?.archive){jsonExport(env.archive.local,'hybride-conflit-local.json');jsonExport(env.archive.remote,'hybride-conflit-distant.json');}else status('Aucun conflit archivé sur cet appareil','ok');}
 function reauth(){localStorage.removeItem(ACTIVE);lock('Reconnecte-toi. Les modifications locales sont conservées.');}
 async function testGarmin(){
@@ -231,5 +238,5 @@ async function garmin(action){
  if(result.error)throw result.error;if(action==='sync'||action==='enable')schedule(300);
  return result.data;
 }
-window.HybridSync={garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,cheer,circle,react,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
+window.HybridSync={diagnostics,clearLocal,garmin,testGarmin,init,setLocal,logout,sync,exportArchive,reauth,history,loadHistory,lastExport,markExport,friends,cheer,circle,react,account:()=>uid,draftKey:()=>uid?'hybride-draft-v2:'+uid:null};
 })();

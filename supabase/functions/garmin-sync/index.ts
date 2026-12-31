@@ -39,9 +39,9 @@ async function retrieve(key:string,from:string,end:string){
 async function syncOne(id:string,connection:any){
  if(!connection?.enabled)return {code:"not_enabled"};
  const key=keyFor(id);if(!key)return {code:"not_configured",since:connection.since};
- const now=new Date().toISOString(),lease=new Date(Date.now()+4*60000).toISOString();
- const claimed=await rest(table+query(id)+"&enabled=eq.true&and=(or(lease_until.is.null,lease_until.lt."+encodeURIComponent(now)+"),or(retry_at.is.null,retry_at.lte."+encodeURIComponent(now)+"))","PATCH",{lease_until:lease},"return=representation");
- if(!claimed?.length){const current=(await rest(table+query(id)+"&select=retry_at"))?.[0];return current?.retry_at&&Date.parse(current.retry_at)>Date.now()?{code:"rate_limit",retry_at:current.retry_at}:{code:"busy"};}
+ const now=new Date().toISOString(),cooldown=new Date(Date.now()-60000).toISOString(),lease=new Date(Date.now()+4*60000).toISOString();
+ const claimed=await rest(table+query(id)+"&enabled=eq.true&and=(or(lease_until.is.null,lease_until.lt."+encodeURIComponent(now)+"),or(retry_at.is.null,retry_at.lte."+encodeURIComponent(now)+"),or(last_check.is.null,last_check.lte."+encodeURIComponent(cooldown)+"))","PATCH",{lease_until:lease},"return=representation");
+ if(!claimed?.length){const current=(await rest(table+query(id)+"&select=retry_at,last_check,status"))?.[0];return current?.retry_at&&Date.parse(current.retry_at)>Date.now()?{code:"rate_limit",retry_at:current.retry_at}:current?.last_check&&Date.now()-Date.parse(current.last_check)<60000?{code:"cooldown",last_check:current.last_check}:{code:"busy"};}
  let code="ok",imported=0,phase="retrieve",diagnostic="",cursor:string|null=null,retryAt:string|null=null;
  try{
   const c=claimed[0],today=localDate(),win=G.scanWindow(c.since,c.scan_from,today),rows=await retrieve(key,win.from,win.end);
@@ -68,7 +68,8 @@ Deno.serve(async(req:Request)=>{
   const scheduler=req.headers.get("x-hybride-cron");
   if(scheduler){
    if(scheduler.length>100||!(await rest("/rest/v1/rpc/hybride_garmin_verify_cron","POST",{candidate:scheduler})))return reply(403,{code:"forbidden"});
-   const connections=await rest(table+"?enabled=eq.true&select=user_id,since,enabled,status,last_check,retry_at&limit=10");
+   const now=new Date().toISOString(),old=new Date(Date.now()-6*3600000).toISOString();
+   const connections=await rest(table+"?enabled=eq.true&and=(or(retry_at.is.null,retry_at.lte."+encodeURIComponent(now)+"),or(status.neq.key_rejected,last_check.is.null,last_check.lte."+encodeURIComponent(old)+"))&select=user_id,since,enabled,status,last_check,retry_at&order=last_check.asc.nullsfirst,user_id.asc&limit=10");
    const outcomes=await Promise.all(connections.map((c:any)=>{if(c.retry_at&&Date.parse(c.retry_at)>Date.now())return {code:"rate_limit"};if(c.status==="key_rejected"&&Date.now()-Date.parse(c.last_check)<6*3600000)return {code:"key_rejected"};return syncOne(c.user_id,c).catch(()=>({code:"api_error"}));}));
    return reply(200,{code:"scheduled",results:outcomes.map((o:any)=>({code:o.code,imported:o.imported||0,diagnostic:o.diagnostic||""}))});
   }

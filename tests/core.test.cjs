@@ -38,11 +38,12 @@ function buildFit({big=false,developer=false,compressed=false,sport=1}={}){
  chunks.push(row);
  if(compressed){const c=Buffer.alloc(row.length-4);c[0]=0x80+((start+1810)%32);row.copy(c,1,5);chunks.push(c);}
  const data=Buffer.concat(chunks),header=Buffer.alloc(14);header[0]=14;header[1]=0x20;header.writeUInt32LE(data.length,4);header.write('.FIT',8);
- const fit=Buffer.concat([header,data,Buffer.alloc(2)]);return fit;
+ header.writeUInt16LE(F.crc(header.subarray(0,12)),12);const fit=Buffer.concat([header,data,Buffer.alloc(2)]);fit.writeUInt16LE(F.crc(fit.subarray(0,-2)),fit.length-2);return fit;
 }
 for(const options of [{},{big:true},{developer:true},{compressed:true},{big:true,developer:true,compressed:true}]){
  const b=buildFit(options),res=F.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));assert.equal(res[0].distance,5);assert.equal(res[0].duration,1799);assert.equal(res.length,options.compressed?2:1);
 }
 assert.throws(()=>{const b=buildFit({sport:2});F.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));});
 assert.throws(()=>F.parse(new ArrayBuffer(3)));
+const corrupt=buildFit({});corrupt[20]^=1;assert.throws(()=>F.parse(corrupt.buffer.slice(corrupt.byteOffset,corrupt.byteOffset+corrupt.byteLength)),/CRC/);
 console.log('Tests core + FIT : OK');

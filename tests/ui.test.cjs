@@ -14,7 +14,7 @@ assert.match(main.innerHTML,/Salut, Kévin/);
 click({action:'quest',id:C.questList(C.weekOf(C.isoDate()))[0].id});
 assert.match(main.innerHTML,/quest completed/);
 click({action:'pause'});assert.match(main.innerHTML,/aria-pressed="true"/);
-click({tab:'strength'});assert.match(main.innerHTML,/Force & stabilité/);
+click({tab:'strength'});assert.match(main.innerHTML,/Force &amp; stabilité/);
 click({action:'start',plan:'A'});assert.match(main.innerHTML,/Squat goblet/);
 const elements={date:{value:C.isoDate()},note:{value:'Test'}};
 for(const e of C.PLANS.A.exercises)for(let i=0;i<e.sets;i++){elements[e.id+'-r'+i]={value:''};elements[e.id+'-l'+i]={value:''};}

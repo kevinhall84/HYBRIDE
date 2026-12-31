@@ -118,3 +118,7 @@ dialog:has(.system-rank){width:100%;max-width:none;height:100dvh;max-height:none
 .reaction-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .reaction-pill{border-radius:100px;border:1px solid #374258;background:#1a2131;padding:5px 10px;min-height:32px;font-size:.9rem;color:inherit}
 .reaction-pill.selected{border-color:#a9f7d7;background:#24453d}
+
+/* Programme personnalisé : groupes repliables, C facultative. */
+.exercise-group{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.exercise-group summary{cursor:pointer;font-weight:650;padding:5px 0;color:var(--text)}.exercise-group .choice-grid{margin:9px 0 2px}.optional-plan:not(:has(input[name=enableC]:checked)) .optional-plan-editor{display:none}.plan strong{overflow-wrap:anywhere}
+.plan-cards .plan:last-child:nth-child(odd){grid-column:1/-1}

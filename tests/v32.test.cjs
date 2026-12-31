@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'), C=require('../core'),S=require('../social'),M=require('../sync-merge');
 const day='2027-01-10',week='2027-01-04';
 const old={...C.fresh(day),version:6};old.profile.sharing=true;
-const state=C.cleanBackup(old,day);assert.equal(state.version,11);assert.equal(state.profile.sharing,true);
+const state=C.cleanBackup(old,day);assert.equal(state.version,12);assert.equal(state.profile.sharing,true);
 state.runs.push({id:'r',date:week,distance:25,duration:9000,rpe:3,source:'manual',note:'',fitKey:'',startTime:'06:55',newRoute:true});
 const cleaned=C.cleanBackup(state,day);
 assert.equal(cleaned.runs[0].startTime,'06:55');assert.equal(cleaned.runs[0].newRoute,true);

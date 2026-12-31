@@ -6,5 +6,5 @@ old.workouts[0].date=C.addDays(today,2);assert.throws(()=>C.cleanBackup(old,toda
 const ns=[{id:'rank:C',kind:'rank',at:'2026-12-30T12:00:00Z'},{id:'title:iron',kind:'title',at:'2026-12-30T12:00:00Z'},{id:'activity:abc',kind:'activity',at:'2026-12-30T12:00:00Z',title:'Activité enregistrée',detail:'Course 5 km'},{id:'xp:abc',kind:'xp',at:'2026-12-30T12:00:00Z',title:'+100 XP'}];
 const groups=D.notificationGroups(ns);assert.equal(groups.length,3);assert(groups.some(g=>g.ids.includes('activity:abc')&&g.ids.includes('xp:abc')));assert(groups.some(g=>g.id==='rank:C'));assert(groups.some(g=>g.id==='title:iron'));assert.equal(ns.length,4);assert.equal(D.goalTarget('run5k','25:30'),1530);assert(Number.isNaN(D.goalTarget('reps','4.5')));
 assert.equal(F.crc(Buffer.from('123456789')),0xbb3d);assert.match(fs.readFileSync(require.resolve('../sync.js'),'utf8'),/select\('revision,updated_at'\)/);
-const bundle=JSON.parse(require('node:child_process').execFileSync(process.execPath,['scripts/bundle-garmin.cjs','--json'],{encoding:'utf8'}));assert.equal(bundle.length,7);
+const bundle=JSON.parse(require('node:child_process').execFileSync(process.execPath,[require('node:path').resolve(__dirname,'../scripts/bundle-garmin.cjs'),'--json'],{encoding:'utf8'}));assert.equal(bundle.length,7);
 console.log('V4 : dates, CRC, groupement visuel, objectifs et bundle Garmin OK');

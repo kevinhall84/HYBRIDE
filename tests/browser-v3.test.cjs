@@ -113,7 +113,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.equal(await a.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   // Custom names and optional third workout on a mobile viewport.
-  const p=b.page;await p.locator('.nav [data-tab=strength]').click();
+  const p=b.page;await p.locator('.nav [data-tab=entry]').click();await p.locator('[data-tab=strength]').last().click();
   assert.equal(await p.locator('[data-action=start][data-plan=C]').count(),0);
   await p.locator('[data-tab=program]').click();await p.locator('[name=nameA]').fill('Haut du corps');await p.locator('[name=nameB]').fill('Jambes');
   await p.locator('[name=enableC]').check();await p.locator('[name=nameC]').fill('Bras');

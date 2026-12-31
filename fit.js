@@ -4,12 +4,16 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HybridFit=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
 'use strict';
 const EPOCH=Date.UTC(1989,11,31);
+function crc(bytes){let c=0;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c&1)?(c>>>1)^0xa001:c>>>1;}return c;}
 function parse(buffer){
  const view=new DataView(buffer), n=view.byteLength;
  const ensure=(p,s,end=n)=>{if(p<0||s<0||p+s>end)throw Error('Fichier FIT tronqué ou invalide.');};
- ensure(0,12);const header=view.getUint8(0);if(header<12||header>n)throw Error('En-tête FIT invalide.');
+ ensure(0,12);const header=view.getUint8(0);if(![12,14].includes(header)||header>n)throw Error('En-tête FIT invalide.');
  if(String.fromCharCode(...new Uint8Array(buffer,8,4))!=='.FIT')throw Error('Ce fichier n’est pas un FIT. Décompresse d’abord le ZIP Garmin si nécessaire.');
  const dataSize=view.getUint32(4,true),end=header+dataSize;ensure(header,dataSize);
+ ensure(end,2);if(n!==end+2)throw Error('Taille du fichier FIT invalide.');
+ if(header===14&&view.getUint16(12,true)!==0&&crc(new Uint8Array(buffer,0,14))!==0)throw Error('CRC de l’en-tête FIT invalide.');
+ if(crc(new Uint8Array(buffer,0,end+2))!==0)throw Error('CRC FIT invalide : fichier corrompu.');
  let p=header,lastTimestamp=null;const defs=new Map(),sessions=[];
  function readField(f,le){ensure(p,f.size,end);let val=null;const type=f.type&31;
  if(f.size===1&&(type===0||type===2||type===10||type===13)){val=view.getUint8(p);if(val===(type===10?0:255))val=null;}
@@ -50,5 +54,5 @@ function parse(buffer){
  if(!sessions.length)throw Error('Aucune session de course à pied exploitable dans ce FIT (distance, temps, date et sport requis).');
  return sessions;
 }
-return {parse};
+return {parse,crc};
 });

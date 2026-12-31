@@ -218,14 +218,15 @@ function garminDetails(x){
 }
 function cleanBackup(s,today=isoDate()){
  const fail=(m)=>{throw new Error('Sauvegarde invalide : '+m);};
+ const horizon=addDays(today,1);
  if(!s||typeof s!=='object'||![1,2,3,4,5,6,7,8,9,10,11,VERSION].includes(s.version))fail('version non prise en charge.');
- if(!validDate(s.createdWeek,today)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
+ if(!validDate(s.createdWeek,horizon)||weekOf(s.createdWeek)!==s.createdWeek)fail('date de début.');
  if(!RANKS.some(r=>r.name===s.rank))fail('rang inconnu.');
  if(!['workouts','runs','weights','pauses'].every(k=>Array.isArray(s[k]))||!s.quests||typeof s.quests!=='object'||Array.isArray(s.quests))fail('structure incorrecte.');
  const unique=new Set();
  const str=(v,max)=>typeof v==='string'&&v.length<=max;
  const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
- const item=x=>{if(!x||!str(x.id,200)||!x.id||unique.has(x.id)||!validDate(x.date,today))fail('identifiant ou date incorrecte.');unique.add(x.id);};
+ const item=x=>{if(!x||!str(x.id,200)||!x.id||unique.has(x.id)||!validDate(x.date,horizon))fail('identifiant ou date incorrecte.');unique.add(x.id);};
  const workouts=s.workouts.map(x=>{item(x);if(!Object.hasOwn(PLANS,x.plan)||!x.exercises||typeof x.exercises!=='object'||Array.isArray(x.exercises))fail('séance muscu.');
  const exercises={};if(Object.keys(x.exercises).some(k=>!Object.hasOwn(CATALOG,k)))fail('exercice inconnu.');for(const e of planExercises(x.plan,x.exercises)){const sets=x.exercises[e.id];if(sets===undefined)continue;if(!Array.isArray(sets)||sets.length>12)fail('séries.');
  exercises[e.id]=sets.map(a=>{if(!a||!num(a.reps,1,500)||!Number.isInteger(a.reps)||!num(a.load,0,500))fail('répétitions ou charge.');return {reps:a.reps,load:a.load};});}
@@ -234,7 +235,7 @@ function cleanBackup(s,today=isoDate()){
  const runs=s.runs.map(x=>{item(x);if(!num(x.distance,.001,1000)||!num(x.duration,1,604800)||!Number.isInteger(x.duration)||!num(x.rpe,0,10)||!Number.isInteger(x.rpe)||!['manual','fit','garmin'].includes(x.source))fail('course.');
  return {id:x.id,date:x.date,distance:x.distance,duration:x.duration,rpe:x.rpe,source:x.source,note:str(x.note,1000)?x.note:'',fitKey:str(x.fitKey,200)?x.fitKey:'',...(typeof x.startTime==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x.startTime)?{startTime:x.startTime}:{}),...(x.newRoute===true?{newRoute:true}:{}),...garminDetails(x)};});
  const dates=new Set();const weights=s.weights.map(x=>{item(x);if(!num(x.kg,20,300)||dates.has(x.date))fail('poids ou doublon de date.');dates.add(x.date);return {id:x.id,date:x.date,kg:x.kg};});
- const quests={};for(const [w,a] of Object.entries(s.quests)){if(!validDate(w,today)||weekOf(w)!==w||!Array.isArray(a)||a.some(x=>!questList(w).some(q=>q.id===x)))fail('quêtes.');quests[w]=[...new Set(a)];}
+ const quests={};for(const [w,a] of Object.entries(s.quests)){if(!validDate(w,horizon)||weekOf(w)!==w||!Array.isArray(a)||a.some(x=>!questList(w).some(q=>q.id===x)))fail('quêtes.');quests[w]=[...new Set(a)];}
  const pauses=[...new Set(s.pauses)];if(pauses.some(w=>!validDate(w,addDays(today,730))||weekOf(w)!==w))fail('pause.');
  let weightBaseline=null,weightAwards=[];
  if(s.version===1){
@@ -242,14 +243,14 @@ function cleanBackup(s,today=isoDate()){
   if(first)weightBaseline={date:first.date,kg:first.kg};
   weightAwards=legacy.awards.map((a,i)=>({step:i+1,date:a.date}));
  }else{
-  if(s.weightBaseline!=null){const b=s.weightBaseline;if(!validDate(b.date,today)||!num(b.kg,20,300))fail('poids de départ.');weightBaseline={date:b.date,kg:b.kg};}
+  if(s.weightBaseline!=null){const b=s.weightBaseline;if(!validDate(b.date,horizon)||!num(b.kg,20,300))fail('poids de départ.');weightBaseline={date:b.date,kg:b.kg};}
   if(!Array.isArray(s.weightAwards))fail('bonus poids.');
-  const seen=new Set();for(const a of s.weightAwards){if(!a||!Number.isInteger(a.step)||a.step<1||a.step>90||seen.has(a.step)||!validDate(a.date,today))fail('palier poids.');seen.add(a.step);weightAwards.push({step:a.step,date:a.date});}
+  const seen=new Set();for(const a of s.weightAwards){if(!a||!Number.isInteger(a.step)||a.step<1||a.step>90||seen.has(a.step)||!validDate(a.date,horizon))fail('palier poids.');seen.add(a.step);weightAwards.push({step:a.step,date:a.date});}
  }
  const recovery=[],recoveryDates=new Set();
  if(s.version>=4&&!Array.isArray(s.recovery))fail('journal de récupération.');
  for(const r of s.recovery||[]){
-  if(!r||!validDate(r.date,today)||recoveryDates.has(r.date)||![r.fatigue,r.soreness,r.motivation].every(n=>Number.isInteger(n)&&n>=1&&n<=5)||!(r.sleep===null||num(r.sleep,0,24))||typeof r.pain!=='boolean'||!str(r.note,500))fail('bilan récupération.');
+  if(!r||!validDate(r.date,horizon)||recoveryDates.has(r.date)||![r.fatigue,r.soreness,r.motivation].every(n=>Number.isInteger(n)&&n>=1&&n<=5)||!(r.sleep===null||num(r.sleep,0,24))||typeof r.pain!=='boolean'||!str(r.note,500))fail('bilan récupération.');
   recoveryDates.add(r.date);recovery.push({date:r.date,fatigue:r.fatigue,soreness:r.soreness,motivation:r.motivation,sleep:r.sleep,pain:r.pain,note:r.note});
  }
  recovery.sort((a,b)=>a.date.localeCompare(b.date));
@@ -299,19 +300,20 @@ function cleanBackup(s,today=isoDate()){
  for(let i=notifications.length-1;i>=0;i--){const n=notifications[i];if([...removed].some(id=>n.id==='activity:'+id||n.id==='xp:'+id||n.id==='longest:'+id||n.id.endsWith(':'+id)&&n.id.startsWith('runrecord:')))notifications.splice(i,1);else if(n.kind==='xp'&&n.id.startsWith('xp:')&&n.id.slice(3).split(',').some(id=>removed.has(id)))n.read=true;}
  const personalGoals=[],goalIds=new Set();
  for(const g of Array.isArray(s.personalGoals)?s.personalGoals:[]){
-  if(!g||!str(g.id,200)||!g.id||goalIds.has(g.id)||!str(g.label,100)||!g.label.trim()||!validDate(g.due,addDays(today,3653))||!validDate(g.created,today)||g.due<g.created||!['distance','run5k','load','reps'].includes(g.type)||!num(g.target,.001, g.type==='run5k'?604800:g.type==='distance'?1000:500)||(['load','reps'].includes(g.type)&&!Object.hasOwn(CATALOG,g.exercise))||(g.type==='reps'&&!Number.isInteger(g.target)))fail('objectif personnel daté.');
+  if(!g||!str(g.id,200)||!g.id||goalIds.has(g.id)||!str(g.label,100)||!g.label.trim()||!validDate(g.due,addDays(today,3653))||!validDate(g.created,horizon)||g.due<g.created||!['distance','run5k','load','reps'].includes(g.type)||!num(g.target,.001, g.type==='run5k'?604800:g.type==='distance'?1000:500)||(['load','reps'].includes(g.type)&&!Object.hasOwn(CATALOG,g.exercise))||(g.type==='reps'&&!Number.isInteger(g.target)))fail('objectif personnel daté.');
   goalIds.add(g.id);personalGoals.push({id:g.id,label:g.label.trim(),due:g.due,created:g.created,type:g.type,target:g.target,exercise:['load','reps'].includes(g.type)?g.exercise:''});
  }
- const circleAwards=[...new Map((Array.isArray(s.circleAwards)?s.circleAwards:[]).filter(a=>a&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.month)&&validDate(a.date,today)&&a.date.slice(0,7)>a.month&&[100,200,300].includes(a.xp)).map(a=>[a.month,{month:a.month,date:a.date,xp:a.xp}])).values()].sort((a,b)=>a.month.localeCompare(b.month));
- const circleTitles=[...new Map((Array.isArray(s.circleTitles)?s.circleTitles:[]).filter(a=>a&&['pact','circle-union','circle-iron','circle-unstoppable','circle-invincible','circle-road','circle-brotherhood'].includes(a.id)&&validDate(a.date,today)).map(a=>[a.id,{id:a.id,date:a.date}])).values()].sort((a,b)=>a.id.localeCompare(b.id));
+ const circleAwards=[...new Map((Array.isArray(s.circleAwards)?s.circleAwards:[]).filter(a=>a&&/^\d{4}-(0[1-9]|1[0-2])$/.test(a.month)&&validDate(a.date,horizon)&&a.date.slice(0,7)>a.month&&[100,200,300].includes(a.xp)).map(a=>[a.month,{month:a.month,date:a.date,xp:a.xp}])).values()].sort((a,b)=>a.month.localeCompare(b.month));
+ const circleTitles=[...new Map((Array.isArray(s.circleTitles)?s.circleTitles:[]).filter(a=>a&&['pact','circle-union','circle-iron','circle-unstoppable','circle-invincible','circle-road','circle-brotherhood'].includes(a.id)&&validDate(a.date,horizon)).map(a=>[a.id,{id:a.id,date:a.date}])).values()].sort((a,b)=>a.id.localeCompare(b.id));
  const journal={circleAwards,circleTitles,version:VERSION,createdWeek:s.createdWeek,workouts,runs,weights,quests,pauses,rank:s.rank,weightBaseline,weightAwards,recovery,activities,profile,goals,notifications,garminSeen,personalGoals};
- const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=progress.earned;
+ const progress=weightProgress(journal,today);journal.weightBaseline=progress.baselineRecord;journal.weightAwards=[...progress.earned,...weightAwards.filter(a=>a.date>today)];
  const score=calculate(journal,today);journal.rank=score.rank.name;
+ const hasTomorrow=[...workouts,...runs,...activities,...weights,...circleAwards].some(x=>x.date>today)||Object.keys(quests).some(w=>w>today);
  const ids=new Set([...workouts,...runs,...activities].map(x=>x.id)),rankIndex=RANKS.findIndex(r=>r.name===journal.rank);
  journal.notifications=journal.notifications.filter(n=>{
-  if(n.id.startsWith('rank:'))return RANKS.findIndex(r=>r.name===n.id.slice(5))<=rankIndex;
+  if(n.id.startsWith('rank:'))return hasTomorrow|| RANKS.findIndex(r=>r.name===n.id.slice(5))<=rankIndex;
   if(n.id.startsWith('activity:'))return ids.has(n.id.slice(9));
-  if(n.id.startsWith('week:'))return !!score.weeks[n.id.slice(5)]?.valid;
+  if(n.id.startsWith('week:'))return hasTomorrow|| !!score.weeks[n.id.slice(5)]?.valid;
   if(n.id.startsWith('xp:')&&!n.id.startsWith('xp:correction:')){const parts=n.id.slice(3).split(',');if(parts.some(k=>{if(/^\d{4}-\d{2}-\d{2}:/.test(k)){const [week,q]=k.split(':');return !(quests[week]||[]).includes(q);}return !ids.has(k);}))n.read=true;}
   return true;
  });

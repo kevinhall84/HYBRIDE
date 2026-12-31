@@ -6,7 +6,7 @@ function normalize(a,since,today,now=Date.now()){
  const id=String(a.activityId??''),start=timestamp(a.startTimeGMT),cut=Date.parse(since);
  if(!/^\d{1,24}$/.test(id)||!Number.isFinite(cut)||!Number.isFinite(start)||start<cut||start>now)return null;
  const local=typeof a.startTimeLocal==='string'?a.startTimeLocal:'';
- const date=/^\d{4}-\d{2}-\d{2}[T ]/.test(local)?local.slice(0,10):new Date(start).toISOString().slice(0,10);
+ const date=/^\d{4}-\d{2}-\d{2}[T ]/.test(local)?local.slice(0,10):C.isoDate(new Date(start));
  if(!C.validDate(date,today))return null;
  const kind=String(a.activityType?.typeKey||'').toLowerCase(),duration=Math.round(Number(a.duration));
  if(!Number.isFinite(duration)||duration<1||duration>604800)return null;

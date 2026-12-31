@@ -1,6 +1,13 @@
 /* HYBRIDE V3.3 — deterministic inbox events, shared by the client and worker. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./core.js'),require('./social.js'),require('./progression.js'));else root.HybridNotifications=factory(root.HybridCore,root.HybridSocial,root.HybridProgress);})(globalThis,(C,S,P)=>{
 'use strict';
+// Only individual unlocks no longer supported by the journal are removed.
+function reconcile(journal,today=C.isoDate()){
+ const held=new Map(S.titles(journal,today).map(t=>[t.id,t.unlocked]));
+ const future=[...journal.workouts,...journal.runs,...journal.activities,...(journal.circleTitles||[])].some(a=>a.date>today)||Object.keys(journal.quests).some(w=>w>today);
+ if(!future)journal.notifications=(journal.notifications||[]).filter(n=>!n.id.startsWith('title:')||held.get(n.id.slice(6))!==false);
+ return journal;
+}
 function collect(before,next,today=C.isoDate(),at=new Date().toISOString()){
  const map=new Map((next.notifications||[]).map(n=>[n.id,n]));
  const put=(id,kind,title,detail)=>{if(!map.has(id))map.set(id,{id,kind,title,detail,at,read:false});};
@@ -27,7 +34,7 @@ function collect(before,next,today=C.isoDate(),at=new Date().toISOString()){
  const ar=P.runRecords(before,today),br=P.runRecords(next,today);
  if(ar.longest&&br.longest?.distance>ar.longest.distance)put('longest:'+br.longest.id,'record','Nouvelle distance record',br.longest.distance+' km');
  for(const d of br.distances){const old=ar.distances.find(x=>x.km===d.km)?.best;if(old&&d.best&&d.best.duration<old.duration)put('runrecord:'+d.km+':'+d.best.id,'record','Record '+d.label,C.fmtDuration(d.best.duration));}
- next.notifications=[...map.values()];return next;
+ next.notifications=[...map.values()];return reconcile(next,today);
 }
-return {collect};
+return {collect,reconcile};
 });

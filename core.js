@@ -104,7 +104,8 @@ function goalsAt(state,week){
  return [...(state.goals||[])].filter(x=>x.week<=week).sort((a,b)=>a.week.localeCompare(b.week)).at(-1)||{strength:2,run:2,other:0};
 }
 function completion(w){const t=w.targets||{strength:2,run:2,other:0};const pairs=[[w.muscu,t.strength],[w.run,t.run],[w.other||0,t.other]].filter(a=>a[1]>0);return !pairs.length||w.paused?null:Math.round(100*pairs.reduce((n,[v,target])=>n+Math.min(v/target,1),0)/pairs.length);}
-const isoDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const parisDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+const isoDate=(d=new Date())=>{const p=Object.fromEntries(parisDate.formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
 const dayNumber=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return NaN;const n=Date.parse(s+'T00:00:00Z')/DAY;return Number.isFinite(n)&&new Date(n*DAY).toISOString().slice(0,10)===s?n:NaN;};
 const fromDay=n=>new Date(n*DAY).toISOString().slice(0,10);
 const addDays=(s,n)=>fromDay(dayNumber(s)+n);
